@@ -23,6 +23,14 @@ const ok = (c, t) => {
 };
 const c = document.createElement('canvas'),
   m = new Motor(c);
+// Sem placa de vídeo não há o que comparar: para na hora, em vez de aprovar imagens vazias.
+const interromper = motivo => {
+  console.log(`\nInterrompido depois de ${n} verificações: ${motivo}`);
+  nativo.fim(1);
+};
+m.aoPerder = () => interromper('a placa de vídeo reiniciou');
+addEventListener('error', e => interromper(e.message));
+addEventListener('unhandledrejection', e => interromper(e.reason?.message || e.reason));
 console.log(`GPU: ${m.placa} | 16 bits: ${m.flutuante} | textura máx.: ${m.maximo}`);
 const imagem = async (u, b) => {
   const i = new Image();
@@ -460,6 +468,20 @@ for (const f of ['PNG', 'WebP', 'JPEG']) {
   const t = m.textura(k),
     s = await gerar(m, { fonte: t, w: 300, h: 900, nome: 'v' }, [{ efeito: 'crt', v: {} }], { formato: 'PNG', tam: '4K' });
   ok(s.w === 1280 && s.h === 3840, `proporção vertical: ${s.w}×${s.h}`);
+}
+// Se a placa de vídeo cair, exportar precisa dar erro: nunca um arquivo em branco.
+{
+  const m2 = new Motor(document.createElement('canvas')),
+    d2 = { ...doc, fonte: m2.textura(await imagem('imagens/astronauta.png')) };
+  for (const f of ['PNG', 'PNG 16 bits']) await gerar(m2, d2, [], { formato: f, tam: 'Original' });
+  m2.gl.getExtension('WEBGL_lose_context').loseContext();
+  for (const f of ['PNG', 'PNG 16 bits']) {
+    const erro = await gerar(m2, d2, [], { formato: f, tam: 'Original' }).then(
+      () => null,
+      e => e.message,
+    );
+    ok(erro?.includes('placa de vídeo'), `${f}: exportou em branco com a placa caída (${erro})`);
+  }
 }
 // 4b. vídeo: grava, reabre, confere duração, cor e repetição sem emenda
 try {

@@ -6,7 +6,7 @@
 
 **Editor de efeitos para fotos e vídeos. Offline, gratuito e acelerado pela placa de vídeo.**
 
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.5.0-black)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-1.5.1-black)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-black)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-black)](LICENSE)
 [![Verificar](https://github.com/MthsDsgn/reticula/actions/workflows/verificar.yml/badge.svg)](https://github.com/MthsDsgn/reticula/actions/workflows/verificar.yml)

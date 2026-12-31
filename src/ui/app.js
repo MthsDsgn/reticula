@@ -185,7 +185,7 @@ function avisar(t, erro, acao) {
   clearTimeout(tAv);
   tAv = setTimeout(() => (a.textContent = ''), erro ? 9000 : 6000);
 }
-m.aoPerder = () => avisar('A placa de vídeo reiniciou. Salve o que precisar e abra o Retícula de novo.', true);
+m.aoPerder = () => avisar('A placa de vídeo reiniciou. Guarde seus ajustes como predefinição, se quiser, e abra o Retícula de novo.', true);
 
 // ── Tempo: animação de efeitos e vídeo ─────────────────────────────────────
 const duracao = () => (doc.video ? doc.video.duration : durAnim),
@@ -1290,8 +1290,13 @@ const exportar = () => {
 };
 async function copiar() {
   if (!res) return;
-  const b = m.ler(res),
-    c = el('canvas', { width: res.w, height: res.h });
+  let b;
+  try {
+    b = m.ler(res);
+  } catch (e) {
+    return avisar('Não consegui copiar: ' + e.message + '. Feche o Retícula e abra de novo.', true);
+  }
+  const c = el('canvas', { width: res.w, height: res.h });
   c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(b.buffer), res.w, res.h), 0, 0);
   c.toBlob(async x => {
     try {

@@ -42,6 +42,7 @@ export async function gerar(m, doc, camadas, o, t = 0, dur = 5) {
   m.soltar(r);
   return s;
 }
+const conselho = (m, texto) => (m.perdido || m.gl.isContextLost() ? '. Feche o Retícula e abra de novo.' : texto);
 export function dialogoExportar({ m, doc, camadas, tempo = {}, dlg, avisar, ocupar, feito, depois }) {
   const kb = n => (n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.round(n / 1024) + ' KB');
   const mp4 = () => op.formato === 'MP4';
@@ -169,7 +170,7 @@ export function dialogoExportar({ m, doc, camadas, tempo = {}, dlg, avisar, ocup
       console.error(e);
       dlg.oncancel = null;
       dlg.close();
-      avisar('Não consegui gravar o vídeo: ' + e.message + '. Tente um tamanho menor.', true);
+      avisar('Não consegui gravar o vídeo: ' + e.message + conselho(m, '. Tente um tamanho menor.'), true);
     }
     depois();
   };
@@ -188,7 +189,7 @@ export function dialogoExportar({ m, doc, camadas, tempo = {}, dlg, avisar, ocup
       }
     } catch (e) {
       console.error(e);
-      avisar('Não consegui exportar: ' + e.message + '. Tente um tamanho menor ou outra pasta.', true);
+      avisar('Não consegui exportar: ' + e.message + conselho(m, '. Tente um tamanho menor ou outra pasta.'), true);
     }
     ocupar(false);
     depois();

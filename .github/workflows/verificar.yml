@@ -22,4 +22,5 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       # O servidor do GitHub não tem placa de vídeo: o SwiftShader faz esse papel pelo processador.
-      - run: xvfb-run -a npm test -- --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader
+      # Ele é lento, e o vigia do Chromium derrubaria a placa simulada nos quadros mais pesados.
+      - run: xvfb-run -a npm test -- --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --disable-gpu-watchdog

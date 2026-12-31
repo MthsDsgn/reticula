@@ -41,6 +41,10 @@ export class Motor {
       this.aoPerder?.();
     });
   }
+  /** Com a placa caída, o WebGL devolve pixels vazios sem reclamar. Aqui isso vira erro. */
+  conferir() {
+    if (this.perdido || this.gl.isContextLost()) throw new Error('a placa de vídeo reiniciou');
+  }
   get placa() {
     const gl = this.gl,
       e = gl.getExtension('WEBGL_debug_renderer_info');
@@ -51,6 +55,7 @@ export class Motor {
     const chave = fs;
     let p = this.programas.get(chave);
     if (p) return p;
+    this.conferir();
     const gl = this.gl,
       src = COMUM + declarar(params) + '\n' + fs;
     const c = (t, s) => {
@@ -58,6 +63,7 @@ export class Motor {
       gl.shaderSource(h, s);
       gl.compileShader(h);
       if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) {
+        this.conferir();
         const log = gl.getShaderInfoLog(h);
         const n = +(/ERROR: \d+:(\d+)/.exec(log)?.[1] || 0);
         throw new Error(
@@ -77,7 +83,10 @@ export class Motor {
     gl.attachShader(pr, c(gl.FRAGMENT_SHADER, src));
     gl.bindAttribLocation(pr, 0, 'pos');
     gl.linkProgram(pr);
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('Link: ' + gl.getProgramInfoLog(pr));
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+      this.conferir();
+      throw new Error('Link: ' + gl.getProgramInfoLog(pr));
+    }
     const us = [];
     for (let i = 0; i < gl.getProgramParameter(pr, gl.ACTIVE_UNIFORMS); i++) {
       const a = gl.getActiveUniform(pr, i);
@@ -266,6 +275,7 @@ export class Motor {
     const b = new Uint8Array(a.w * a.h * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
     gl.readPixels(0, 0, a.w, a.h, gl.RGBA, gl.UNSIGNED_BYTE, b);
+    this.conferir();
     return b;
   }
   alvo8(w, h) {
@@ -302,6 +312,7 @@ export class Motor {
         saida[k + i] = v <= 0 ? 0 : v >= 1 ? 65535 : (v * 65535 + 0.5) | 0;
       }
     }
+    this.conferir();
     return saida;
   }
 

@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.5.1
+
+- Se a placa de vídeo reiniciar durante uma exportação ou cópia, o programa avisa em vez de salvar um arquivo em branco.
+- Os testes param na hora quando a placa de vídeo cai.
+
 ## 1.5.0
 
 - 12 efeitos novos: Solarização, Cianótipo, Tricromia, Filme experimental, Sopa de filme, Halação, Dupla exposição, Fotocópia, Linhas em relevo, Scanner arrastado, Aura granulada e Ecos de contorno.
