@@ -1,0 +1,51 @@
+# Dependências
+node_modules/
+
+# Programa empacotado
+dist/
+out/
+*.zip
+*.7z
+*.exe
+*.msi
+*.dmg
+*.AppImage
+
+# Saídas dos testes
+tests/saida/
+tests/resultado.txt
+tests/plano.json
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Registros e caches
+*.log
+npm-debug.log*
+.npm/
+.cache/
+.eslintcache
+*.tmp
+
+# Sistema operacional
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+._*
+*~
+
+# Editores
+.idea/
+.vs/
+*.swp
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

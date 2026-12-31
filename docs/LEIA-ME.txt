@@ -1,0 +1,37 @@
+RETÍCULA 1.5 - editor de efeitos de imagem
+
+COMO ABRIR
+1. Extraia a pasta inteira (não abra o programa de dentro do arquivo compactado).
+2. Dê dois cliques em Reticula.exe.
+O programa não tem assinatura digital paga. Se o Windows mostrar "O Windows protegeu o computador",
+clique em "Mais informações" e em "Executar assim mesmo".
+
+Não precisa instalar nada nem ter internet. Requer Windows 10 ou 11 de 64 bits.
+
+ATALHOS
+Ctrl+O abrir      Ctrl+V colar imagem    Ctrl+C copiar resultado   Ctrl+E exportar
+Ctrl+Z desfazer   Ctrl+Y refazer         D comparar                O (segurar) ver original
+0 ajustar à tela  Roda do mouse: zoom    Arrastar: mover a imagem
+P tocar ou pausar a animação
+Dois cliques em uma barra: volta ao valor padrão
+As abas do topo filtram os efeitos por tipo. O + do cartão soma o efeito por cima do atual.
+Os modelos prontos ficam no painel de baixo; o marcador ao lado guarda os seus.
+
+EFEITOS NOVOS DA 1.5
+Fotografia: Solarização, Cianótipo, Tricromia, Filme experimental, Sopa de filme, Halação e Dupla exposição.
+Outras abas: Fotocópia (Impressão), Linhas em relevo (Sinal e tela), Scanner arrastado e Ecos de contorno
+(Distorção) e Aura granulada (Luz e cor).
+Dupla exposição: clique em Escolher foto no painel, ou arraste a segunda foto até ele. Um modelo guardado
+não leva a foto junto; ela precisa ser escolhida de novo.
+Tricromia em vídeo usa três instantes de verdade: só o que se move ganha franjas coloridas.
+
+VÍDEO
+Abra um MP4, WebM ou MOV compatível como se fosse uma foto. Efeitos com movimento mostram uma barra
+de tempo embaixo da imagem. Em Exportar, escolha MP4 (24, 30 ou 60 quadros por segundo).
+O efeito Rastreio de movimento segue pessoas e objetos pelo vídeo. Em foto ele também funciona, e a animação
+transforma a foto parada em vídeo. Para achá-lo, busque por BabyTrack.
+Para cobrir os contornos da foto com 0 e 1, use o efeito ASCII com o modelo pronto Binário na foto.
+Mais ou menos números: Limiar das bordas. Números maiores ou menores: Escala da fonte.
+Vídeos em 4K com vários efeitos podem demorar bastante para gerar.
+
+Programa de código aberto, com licença MIT (arquivo resources/app/LICENSE).

@@ -1,0 +1,7 @@
+dist/
+node_modules/
+src/terceiros/
+tests/referencias/
+tests/saida/
+assets/
+package-lock.json
