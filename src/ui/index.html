@@ -5,7 +5,7 @@
     <title>Retícula</title>
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; img-src 'self' blob: data:; media-src blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob: data:; media-src blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob:"
     />
     <link rel="stylesheet" href="estilo.css" />
   </head>
@@ -67,6 +67,7 @@
       <main id="palco">
         <canvas id="tela"></canvas>
         <div id="sobre"></div>
+        <div id="analise" role="status" hidden><progress max="1"></progress><span></span></div>
         <section id="vazio">
           <h1><span>Abra uma</span> <mark>foto</mark> <span>ou um</span> <mark>vídeo.</mark></h1>
           <p>Arraste para cá, cole com Ctrl+V ou escolha no computador. Tudo roda aqui, sem internet.</p>

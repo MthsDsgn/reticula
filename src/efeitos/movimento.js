@@ -1,15 +1,13 @@
 import { faixa, opcoes, chave, cor, semente, texto, grupo, fase } from '../motor/contexto.js';
 import { aplicarSub } from './subfiltros.js';
-import { BAS, FIL, marca, ligar, rng } from './rastreio.js';
+import { h1, FIL, ESTILOS, NOMES, pintar } from './marcas.js';
+import { objetosEm, TIPOS } from '../ia/objetos.js';
+import { plano, mapaMovimento, manchas } from './deteccao.js';
+import { novoEstado, avancar, seguir } from './seguidor.js';
 // Rastreio com identidade: em vídeo cada região é seguida de um quadro ao outro; em foto a animação é calculada só a partir do instante, então o ciclo fecha.
 const GRADE = 160,
-  ESTILOS = [...BAS, 'Brilho', 'Fundo', 'Preenchido'],
+  GRADE_MOV = 224,
   memoria = new WeakMap();
-const h1 = (a, b = 0) => {
-  let s = Math.imul((a * 374761393 + b * 668265263) | 0, 1274126177);
-  s = Math.imul(s ^ (s >>> 13), 1274126177);
-  return ((s ^ (s >>> 16)) >>> 0) / 4294967296;
-};
 const okl = (r, g, b) => {
   const L = v => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   r = L(r);
@@ -20,8 +18,8 @@ const okl = (r, g, b) => {
     s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
   return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
 };
-/** Mapa do que deve ser rastreado (1 = sim). ant = brilho de um instante anterior, só no modo Movimento em vídeo. */
-export function mapa(px, w, h, p, ant) {
+/** Mapa do que deve ser rastreado por brilho ou cor (1 = sim). Em foto, 'Movimento' marca os contornos fortes. */
+function mapa(px, w, h, p) {
   const n = w * h,
     L = new Float32Array(n),
     M = new Uint8Array(n);
@@ -48,8 +46,7 @@ export function mapa(px, w, h, p, ant) {
     }
   } else {
     const lim = 5 + (100 - p.sens) ** 1.25 * 0.32;
-    if (ant) for (let i = 0; i < n; i++) M[i] = Math.abs(L[i] - ant[i]) > lim;
-    else if (ant === undefined) {
+    {
       const d = Math.max(1, Math.round((p.intervalo / 70) * 2));
       for (let y = 0; y < h; y++)
         for (let x = 0; x < w; x++) {
@@ -198,31 +195,6 @@ function alvos({ M, L }, w, h, p, lado) {
   }
   return out.map(q => ({ x: q.cx / w, y: q.cy / h, w: q.w / w, h: q.h / h }));
 }
-/** Segue as regiões no tempo: casa cada uma com a mais próxima, desliza a posição e faz surgir e sumir com suavidade. */
-function seguir(E, novos, dt, p, raio, asp) {
-  const comeca = !E.faixas.length && E.passos < 3,
-    pega = dt > 0 ? 1 - Math.exp(-dt / Math.max(0.001, (p.suavizar / 100) ** 2 * 0.42)) : 1,
-    livres = new Set(novos),
-    pares = [];
-  for (const f of E.faixas) {
-    f.vivo = false;
-    for (const q of livres) {
-      const d = Math.hypot(q.x - f.x, (q.y - f.y) * asp);
-      if (d < raio) pares.push([d, f, q]);
-    }
-  }
-  pares.sort((a, b) => a[0] - b[0]);
-  for (const [, f, q] of pares) {
-    if (f.vivo || !livres.has(q)) continue;
-    f.vivo = true;
-    livres.delete(q);
-    for (const k of ['x', 'y', 'w', 'h']) f[k] += (q[k] - f[k]) * pega;
-  }
-  for (const q of livres) E.faixas.push({ ...q, id: ++E.prox, al: dt > 0 && !comeca ? 0 : 1, vivo: true });
-  const v = dt > 0 ? dt / 0.16 : 1;
-  for (const f of E.faixas) f.al = Math.min(1, Math.max(0, f.al + (f.vivo ? v : -v)));
-  E.faixas = E.faixas.filter(f => f.al > 0 || f.vivo);
-}
 const rampa = (a, b, x) => {
   x = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return x * x * (3 - 2 * x);
@@ -233,7 +205,7 @@ function vidaFoto(L, p, o, u, W, H) {
   const k = p.vida / 100,
     dois = Math.PI * 2;
   return L.map((q, i) => {
-    const id = i + 1,
+    const id = q.id % 1000 || i + 1,
       a = h1(id, 7) * dois,
       ph = onda(p.vel * (0.55 + h1(id, 3)), o),
       c = 0.25 + 0.5 * h1(id, 5),
@@ -241,7 +213,6 @@ function vidaFoto(L, p, o, u, W, H) {
       s = k * 15 * u;
     return {
       ...q,
-      id,
       al: o.t > 0 ? some : 1,
       x: q.x + ((Math.sin(ph * dois + a) - Math.sin(a)) * s) / W,
       y: q.y + ((Math.cos(ph * dois + a * 1.7) - Math.cos(a * 1.7)) * s) / H,
@@ -250,36 +221,63 @@ function vidaFoto(L, p, o, u, W, H) {
     };
   }).filter(q => q.al > 0.02);
 }
+const usaObjetos = p => p.detec === 'Automático' || p.detec === 'Objetos',
+  // no automático, o que não é objeto entra pelo movimento em vídeo e pelo brilho em foto
+  porMovimento = (p, video) => p.detec === 'Movimento' || (p.detec === 'Automático' && !!video),
+  porBrilho = (p, video) => p.detec === 'Brilho' || (p.detec === 'Automático' && !video),
+  GUARDA = 1.05; // segundos de quadros anteriores mantidos na memória
+/** Há quanto tempo estão os quadros com que o movimento é comparado, do mais próximo ao mais distante. */
+const intervalos = p => [p.intervalo / 1000, Math.max(0.2, (p.intervalo / 1000) * 3.2), 0.5, 0.9];
+const cruza = (a, b) => {
+  const x = Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2),
+    y = Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2);
+  return x > 0 && y > 0 ? x * y : 0;
+};
 export default {
   id: 'movimento',
   nome: 'Rastreio de movimento',
   ref: 'BabyTrack',
   cat: 'Gráfico',
-  desc: 'Segue regiões por brilho, cor ou movimento, com quadros, linhas e dados que acompanham a cena. Funciona em vídeo e em foto.',
+  desc: 'Reconhece pessoas e objetos e segue tudo o que se move, com quadros, linhas e dados que acompanham a cena. Também segue por brilho ou cor. Funciona em vídeo e em foto.',
+  objetos: usaObjetos,
+  /** Antes de mostrar um ponto qualquer do vídeo, a tela passa por estes instantes (segundos antes). */
+  antes: p => (porMovimento(p, true) ? [0.9, 0.5, 0.3, 0.2, 0.1] : []),
   params: [
-    opcoes('detec', 'Detectar por', ['Brilho', 'Cor', 'Movimento'], 'Brilho'),
-    chave('auto', 'Limiar automático', true, p => p.detec === 'Brilho'),
-    faixa('limiar', 'Limiar de brilho', 0, 255, 1, 128, '', p => p.detec === 'Brilho' && !p.auto),
-    chave('inverter', 'Preferir áreas escuras', false, p => p.detec === 'Brilho'),
+    opcoes('detec', 'Detectar por', ['Automático', 'Objetos', 'Movimento', 'Brilho', 'Cor'], 'Automático'),
+    opcoes('tipos', 'Tipo de objeto', Object.keys(TIPOS), 'Tudo', usaObjetos),
+    opcoes(
+      'precisao',
+      'Precisão',
+      [
+        ['Rápida', 'Rápida'],
+        ['Alta', 'Alta (mais lenta)'],
+      ],
+      'Rápida',
+      usaObjetos,
+    ),
+    faixa('certeza', 'Certeza mínima', 15, 90, 1, 45, '%', usaObjetos),
+    chave('auto', 'Limiar automático', true, porBrilho),
+    faixa('limiar', 'Limiar de brilho', 0, 255, 1, 128, '', (p, v) => porBrilho(p, v) && !p.auto),
+    chave('inverter', 'Preferir áreas escuras', false, porBrilho),
     { ...cor('corAlvo', 'Cor procurada', '#e5ba30', p => p.detec === 'Cor'), pegar: true },
     faixa('tol', 'Tolerância da cor', 0, 100, 1, 14, '%', p => p.detec === 'Cor'),
-    faixa('sens', 'Sensibilidade', 0, 100, 1, 70, '%', p => p.detec === 'Movimento'),
-    faixa('intervalo', 'Intervalo comparado', 20, 160, 10, 70, ' ms', p => p.detec === 'Movimento'),
-    faixa('unir', 'Unir pedaços próximos', 0, 12, 1, 2, '', p => p.detec !== 'Brilho'),
-    chave('original', 'Ler a imagem original', true),
-    chave('mascara', 'Mostrar o que foi detectado', false),
+    faixa('sens', 'Sensibilidade ao movimento', 0, 100, 1, 70, '%', porMovimento),
+    faixa('intervalo', 'Intervalo comparado', 20, 160, 10, 70, ' ms', porMovimento),
+    faixa('unir', 'Unir pedaços próximos', 0, 12, 1, 2, '', (p, v) => p.detec === 'Cor' || porMovimento(p, v)),
+    chave('original', 'Ler a imagem original', true, p => p.detec !== 'Objetos'),
+    chave('mascara', 'Mostrar o que foi detectado', false, p => p.detec !== 'Objetos'),
     grupo('Regiões'),
     chave('unico', 'Seguir um alvo só', false),
     { ...faixa('suavizar', 'Suavização', 0, 100, 1, 65, '%'), soVideo: true },
     opcoes('controle', 'Quantidade', ['Por tamanho', 'Por contagem'], 'Por tamanho'),
     faixa('minArea', 'Ignorar menores que', 4, 512, 4, 28, '', p => p.controle === 'Por tamanho'),
     faixa('maxN', 'Máximo de regiões', 1, 80, 1, 10, '', p => p.controle === 'Por contagem'),
-    faixa('limite', 'Tamanho máximo do quadro', 24, 400, 1, 120, ' px'),
-    faixa('espaco', 'Distância entre quadros', 40, 300, 5, 105, '%'),
+    faixa('limite', 'Tamanho máximo do quadro', 24, 400, 1, 120, ' px', (p, v) => porBrilho(p, v) || p.detec === 'Cor' || p.mesmo),
+    faixa('espaco', 'Distância entre quadros', 40, 300, 5, 105, '%', (p, v) => porBrilho(p, v) || p.detec === 'Cor'),
     chave('mesmo', 'Todos do mesmo tamanho', false),
     chave('tamAle', 'Tamanhos aleatórios', false),
     grupo('Marcação'),
-    opcoes('forma', 'Forma', ['Quadrado', 'Círculo', 'Retângulo'], 'Quadrado'),
+    opcoes('forma', 'Forma', ['Automática', 'Quadrado', 'Círculo', 'Retângulo'], 'Automática'),
     opcoes('estilo', 'Estilo', ESTILOS, 'Básico'),
     chave('estiloAle', 'Estilo aleatório em cada região', false),
     chave('fusao', 'Fundir quadros sobrepostos', false),
@@ -296,8 +294,15 @@ export default {
     grupo('Texto e cor'),
     chave('sombra', 'Sombra de contraste', true),
     chave('texto', 'Mostrar texto', true),
+    opcoes(
+      'nomes',
+      'Nome das regiões',
+      NOMES,
+      'Objeto',
+      p => (p.texto && p.conteudo === 'Nome') || p.estiloAle || ['Etiqueta', 'Rótulo'].includes(p.estilo),
+    ),
     opcoes('pos', 'Posição do texto', ['Centro', 'Topo', 'Base'], 'Centro', p => p.texto),
-    opcoes('conteudo', 'Conteúdo', ['Aleatório', 'Posição', 'Contagem', 'Personalizado'], 'Aleatório', p => p.texto),
+    opcoes('conteudo', 'Conteúdo', ['Nome', 'Aleatório', 'Posição', 'Contagem', 'Personalizado'], 'Nome', p => p.texto),
     texto('frase', 'Seu texto', 'alvo', p => p.texto && p.conteudo === 'Personalizado'),
     faixa('fonte', 'Tamanho da fonte', 6, 60, 1, 12, ' px'),
     cor('cor', 'Cor', '#ffffff'),
@@ -313,10 +318,19 @@ export default {
     { ...faixa('vida', 'Vida na foto', 0, 100, 1, 55, '%', p => p.vel > 0), soFoto: true },
   ],
   modelos: [
-    ['Laboratório', {}],
+    ['Automático', {}],
+    ['Reconhecer objetos', { detec: 'Objetos', estilo: 'Etiqueta', taxa: 0, texto: false, esp: 2 }],
+    ['Layers', { nomes: 'Layer', estilo: 'Etiqueta', texto: false, taxa: 0 }],
+    ['Só o que se move', { detec: 'Movimento', estilo: 'Cantos', taxa: 0.6, conteudo: 'Contagem', pos: 'Topo' }],
+    [
+      'Vigilância',
+      { detec: 'Objetos', tipos: 'Pessoas', estilo: 'Cantos', filtro: 'Tons de cinza', foraF: true, pos: 'Topo', cor: '#7dff8a' },
+    ],
+    ['Laboratório', { detec: 'Brilho' }],
     [
       'Rede de luz',
       {
+        detec: 'Brilho',
         forma: 'Círculo',
         estilo: 'Preenchido',
         limite: 24,
@@ -329,82 +343,128 @@ export default {
         texto: false,
       },
     ],
-    ['Visão de máquina', { estilo: 'Cantos', taxa: 0.5, tracejado: true, conteudo: 'Posição', pos: 'Topo', cor: '#7dff8a', fonte: 11 }],
-    ['Contorno fundido', { fusao: true, taxa: 0, texto: false, esp: 2.4, limite: 150, minArea: 24, espaco: 65 }],
-    ['Térmico', { filtro: 'Térmico', taxa: 0.4, limite: 170, conteudo: 'Contagem', maxN: 9, controle: 'Por contagem' }],
+    [
+      'Visão de máquina',
+      { detec: 'Brilho', estilo: 'Cantos', taxa: 0.5, tracejado: true, conteudo: 'Posição', pos: 'Topo', cor: '#7dff8a', fonte: 11 },
+    ],
+    ['Contorno fundido', { detec: 'Brilho', fusao: true, taxa: 0, texto: false, esp: 2.4, limite: 150, minArea: 24, espaco: 65 }],
+    ['Térmico', { detec: 'Brilho', filtro: 'Térmico', taxa: 0.4, limite: 170, conteudo: 'Contagem', maxN: 9, controle: 'Por contagem' }],
     ['Alvo único', { unico: true, estilo: 'Mira', limite: 400, taxa: 0, conteudo: 'Posição', pos: 'Topo' }],
-    ['Movimento', { detec: 'Movimento', estilo: 'Etiqueta', taxa: 0.6, texto: false, minArea: 20, espaco: 120 }],
   ],
   anima: () => ({}),
   mexe: p => (p.vel > 0 && p.vida > 0) || p.piscar,
   /** Regiões no instante atual, com identidade (id) e opacidade (al). */
   regioes(ctx) {
     const { p, w: W, h: H, u } = ctx,
-      f = GRADE / Math.max(W, H),
+      t = ctx.t || 0,
+      video = !!ctx.video,
+      modo = p.detec !== 'Automático' ? p.detec : video ? 'Movimento' : 'Brilho',
+      justo = modo === 'Movimento' && video,
+      f = (justo ? GRADE_MOV : GRADE) / Math.max(W, H),
       w = Math.max(8, Math.round(W * f)),
       h = Math.max(8, Math.round(H * f)),
       lado = Math.max(3, p.limite * u * f),
-      det = JSON.stringify([
-        w,
-        h,
-        ...[
-          'original',
-          'detec',
-          'auto',
-          'limiar',
-          'inverter',
-          'corAlvo',
-          'tol',
-          'sens',
-          'intervalo',
-          'unir',
-          'unico',
-          'controle',
-          'minArea',
-          'maxN',
-          'limite',
-          'espaco',
-          'forma',
-        ].map(k => p[k]),
-      ]),
-      t = ctx.t || 0,
+      q = { ...p, detec: modo, forma: p.forma === 'Automática' ? (modo === 'Movimento' ? 'Retângulo' : 'Quadrado') : p.forma },
       ler = () => ctx.amostra(p.original && ctx.fonte ? ctx.fonte : ctx.src, w, h);
-    let F, mp; // com efeitos por baixo, os alvos continuam vindo da imagem original
-    if (!ctx.video) {
-      mp = mapa(ler(), w, h, p);
-      let A = alvos(mp, w, h, p, lado);
-      if (!A.length && p.original) {
-        mp = mapa(ctx.amostra(ctx.src, w, h), w, h, p);
-        A = alvos(mp, w, h, p, lado);
-      }
-      F = p.mascara ? [] : vidaFoto(A, p, { t, dur: ctx.dur, fechar: ctx.fechar }, u, W, H);
-    } else {
-      let E = memoria.get(ctx.camada);
-      if (!E || E.fonte !== ctx.fonte || E.w !== w || E.h !== h)
-        memoria.set(ctx.camada, (E = { fonte: ctx.fonte, w, h, t: -9, prox: 0, passos: 0, faixas: [], hist: [] }));
-      if (E.t !== t || E.det !== det || !E.mp) {
-        const mesmo = E.t === t && E.mp,
-          px = mesmo && E.orig === p.original ? E.px : ler(),
-          alvoT = p.intervalo / 1000,
-          a = E.hist
-            .filter(q => Math.abs(q.t - t) > 1e-3 && Math.abs(q.t - t) < 1)
-            .sort((x, y) => Math.abs(Math.abs(x.t - t) - alvoT) - Math.abs(Math.abs(y.t - t) - alvoT))[0];
-        mp = mapa(px, w, h, p, a ? a.L : null);
-        const dt = t - E.t,
-          segue = dt > 0 && dt < 0.6;
-        if (!segue && !mesmo) {
-          E.faixas = [];
-          E.passos = 0;
-        }
-        E.passos++;
-        if (mesmo) E.faixas = E.faixas.filter(q => q.vivo);
-        seguir(E, alvos(mp, w, h, p, lado), segue ? dt : 0, p, p.unico ? 0.5 : Math.max(0.06, (lado / w) * 0.85), H / W);
-        Object.assign(E, { t, det, mp, px, orig: p.original });
-        E.hist = [...E.hist.filter(q => q.t !== t && Math.abs(q.t - t) < 1), { t, L: mp.L }].slice(-40);
-      }
-      mp = E.mp;
-      F = E.faixas;
+    let E = video && memoria.get(ctx.camada);
+    if (video && (!E || E.fonte !== ctx.fonte)) memoria.set(ctx.camada, (E = novoEstado({ fonte: ctx.fonte, hist: [] })));
+
+    const achadosIA = usaObjetos(p) ? objetosEm(ctx, p) : [],
+      total = achadosIA.total || 0;
+    let objetos = achadosIA.map(o => ({ ...o, justo: true }));
+    if (p.unico && objetos.length) {
+      const area = o => o.w * o.h * (0.3 + o.nota) * o.al,
+        maior = objetos.reduce((a, b) => (area(b) > area(a) ? b : a));
+      objetos = [(E && objetos.find(o => o.id === E.alvo && o.al > 0.5)) || maior];
+      if (E) E.alvo = objetos[0].id;
     }
+
+    let F = [],
+      mp = null;
+    if (modo !== 'Objetos' && !(p.unico && objetos.length && !p.mascara)) {
+      if (!video) {
+        mp = mapa(ler(), w, h, q);
+        F = alvos(mp, w, h, q, lado);
+        if (!F.length && p.original) {
+          mp = mapa(ctx.amostra(ctx.src, w, h), w, h, q);
+          F = alvos(mp, w, h, q, lado);
+        }
+        F = F.map((o, i) => ({ ...o, id: 1001 + i, n: total + 1 + i }));
+        mp = { ...mp, w, h };
+      } else {
+        const chave = JSON.stringify(
+          'original detec auto limiar inverter corAlvo tol sens intervalo unir unico controle minArea maxN limite espaco forma'
+            .split(' ')
+            .map(k => p[k]),
+        );
+        if (E.t !== t || E.chave !== chave) {
+          const mesmo = E.t === t,
+            dt = mesmo ? 0 : avancar(E, t),
+            op = { suavizar: p.suavizar, asp: H / W };
+          if (mesmo) E.faixas = [];
+          let achados;
+          if (justo) {
+            const A = Object.assign(plano(ler(), w, h), { t }),
+              perto = a =>
+                E.hist
+                  .filter(o => o.t < t - 1e-3 && o.w === w && o.h === h)
+                  .sort((x, y) => Math.abs(t - x.t - a) - Math.abs(t - y.t - a))[0],
+              refs = intervalos(p)
+                .map(perto)
+                .filter((o, i, L) => o && L.indexOf(o) === i),
+              B = refs[0],
+              r = mapaMovimento(A, refs, p.sens);
+            if (p.unir) fechar(r.M, w, h, p.unir);
+            E.mp = { M: r.M, w, h };
+            const cs = manchas(r.M, w, h, p.controle === 'Por tamanho' ? p.minArea * 0.9 : 12, p.unir + 1, r.bordas)
+              .filter(c => c.a < w * h * 0.7)
+              .sort((a, b) => b.a - a.a)
+              .slice(0, p.unico ? 1 : p.controle === 'Por contagem' ? p.maxN : 60);
+            achados = cs.map(c => ({
+              x: (c.x0 + c.x1 + 1) / 2 / w,
+              y: (c.y0 + c.y1 + 1) / 2 / h,
+              w: (c.x1 - c.x0 + 3) / w,
+              h: (c.y1 - c.y0 + 3) / h,
+            }));
+            const T = r.T;
+            Object.assign(op, { raio: p.unico ? 0.5 : 0.05, memoria: 0.6, firme: true });
+            if (T && B) {
+              const k = dt / (t - B.t);
+              op.camera = (x, y) => {
+                const X = x * w - w / 2,
+                  Y = y * h - h / 2;
+                return [(-((T.a - 1) * X - T.b * Y + T.tx) * k) / w, (-(T.b * X + (T.a - 1) * Y + T.ty) * k) / h];
+              };
+            }
+            E.hist = [...E.hist.filter(o => o.t !== t && Math.abs(o.t - t) < GUARDA), A].slice(-60);
+          } else {
+            E.mp = { ...mapa(ler(), w, h, q), w, h };
+            achados = alvos(E.mp, w, h, q, lado);
+            Object.assign(op, { raio: p.unico ? 0.5 : Math.max(0.06, (lado / w) * 0.85), memoria: 0.12 });
+          }
+          seguir(E, achados, dt, op);
+          E.chave = chave;
+        }
+        mp = E.mp;
+        F = E.faixas
+          .filter(o => o.al > 0.02)
+          .map(o => ({ id: 1000 + o.id, n: total + o.id, al: o.al, x: o.x, y: o.y, w: o.w, h: o.h, justo }));
+      }
+    }
+    // o que já foi reconhecido como objeto não é marcado de novo
+    if (objetos.length)
+      F = F.filter(a => {
+        const area = a.w * a.h;
+        return !objetos.some(o => {
+          const x = cruza(o, a),
+            ao = o.w * o.h;
+          return video ? x > 0.35 * area || (x > 0.6 * ao && area < 4 * ao) : x > 0.5 * (area + ao - x);
+        });
+      });
+    F = [...objetos, ...F];
+    if (p.controle === 'Por contagem') F = F.slice(0, p.maxN);
+    if (p.mascara && mp) F = [];
+    else if (!video) F = vidaFoto(F, p, { t, dur: ctx.dur, fechar: ctx.fechar }, u, W, H);
     if (p.piscar)
       F = F.filter(q => {
         const o = { t, dur: ctx.dur, fechar: ctx.fechar },
@@ -422,16 +482,19 @@ export default {
           b *= k;
         }
         const mn = 7 * u;
-        a = Math.max(mn, Math.min(a, L * 1.2));
-        b = Math.max(mn, Math.min(b, L * 1.2));
-        return { id: q.id, al: q.al, mx: q.x * W, my: q.y * H, x: q.x * W - a / 2, y: q.y * H - b / 2, w: a, h: b };
+        const teto = q.justo ? Infinity : L * 1.2;
+        a = Math.max(mn, Math.min(a, teto));
+        b = Math.max(mn, Math.min(b, teto));
+        if (q.justo && (p.forma === 'Quadrado' || p.forma === 'Círculo')) a = b = Math.max(a, b);
+        return { id: q.id, n: q.n, tipo: q.tipo, al: q.al, mx: q.x * W, my: q.y * H, x: q.x * W - a / 2, y: q.y * H - b / 2, w: a, h: b };
       });
-    return { R, mp, w, h };
+    return { R, mp };
   },
   render(ctx) {
     const { p, u, w: W, h: H } = ctx,
-      { R, mp, w, h } = this.regioes(ctx);
-    if (p.mascara) {
+      { R, mp } = this.regioes(ctx);
+    if (p.mascara && mp) {
+      const { w, h } = mp;
       const b = new Uint8Array(w * h * 4).fill(255);
       for (let i = 0; i < w * h; i++) b[i * 4] = b[i * 4 + 1] = b[i * 4 + 2] = mp.M[i] ? 255 : 0;
       return ctx.passe('uniform sampler2D K; void main(){ o=vec4(texture(K,uv).rgb,1.); }', { K: ctx.dados(b, w, h, 'rgba8') });
@@ -461,90 +524,3 @@ export default {
     );
   },
 };
-function pintar(x, W, H, R, p, u) {
-  const e = Math.max(0.5, p.esp * u),
-    f = p.fonte * u,
-    cl = p.separar ? p.corLinha : p.cor,
-    ct = p.separar ? p.corTexto : p.cor,
-    k = p.semente * 31,
-    tinta = (q, c, n) => (p.louco ? `hsl(${h1(q.id, k + n) * 360} 90% 62%)` : c),
-    centro = { mx: W / 2, my: H / 2 };
-  x.lineWidth = e;
-  x.lineJoin = 'miter';
-  if (p.sombra) {
-    x.shadowColor = 'rgba(0,0,0,.55)';
-    x.shadowBlur = 3.2 * u;
-  }
-  x.setLineDash(p.tracejado ? [p.traco * u, p.vao * u] : []); // cada região decide sozinha se liga e com quem, para as linhas não trocarem a cada quadro
-  for (const q of R) {
-    if (h1(q.id, k + 1) >= p.taxa && p.taxa < 1) continue;
-    let b = centro,
-      al = 1;
-    if (!p.hub) {
-      const o = R.filter(z => z !== q)
-        .map(z => [Math.hypot(z.mx - q.mx, z.my - q.my) * (0.55 + h1(q.id * 131 + z.id, k + 2)), z])
-        .sort((a, c) => a[0] - c[0])[0];
-      if (!o) continue;
-      b = o[1];
-      al = b.al;
-    }
-    x.globalAlpha = q.al * al * (p.hub ? 0.75 : 1);
-    x.strokeStyle = tinta(q, cl, 3);
-    ligar(x, q, b, p.linha, u, rng(q.id * 97 + k));
-  }
-  x.setLineDash([]);
-  x.globalAlpha = 1;
-  const tx = (s, X, Y, al = 'center', bl = 'middle', z = 1) => {
-      x.font = `700 ${f * z}px "Segoe UI", Arial, sans-serif`;
-      x.textAlign = al;
-      x.textBaseline = bl;
-      x.fillText(s, X, Y);
-    },
-    cir = p.forma === 'Círculo';
-  if (p.fusao) {
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    const y = c.getContext('2d'),
-      cam = d =>
-        R.forEach(q => {
-          y.globalAlpha = d ? 1 : q.al;
-          y.beginPath();
-          cir ? y.ellipse(q.mx, q.my, q.w / 2, q.h / 2, 0, 0, 7) : y.rect(q.x, q.y, q.w, q.h);
-          d ? y.fill() : y.stroke();
-        });
-    y.lineWidth = e * 2;
-    y.strokeStyle = p.louco ? tinta({ id: 1 }, p.cor, 0) : p.cor;
-    cam(false);
-    y.globalCompositeOperation = 'destination-out';
-    cam(true);
-    x.drawImage(c, 0, 0);
-  }
-  for (const q of R) {
-    x.globalAlpha = q.al;
-    const est = p.estiloAle ? ESTILOS[Math.floor(h1(q.id, k + 5) * ESTILOS.length)] : p.estilo;
-    if (!p.fusao || (est !== 'Básico' && !p.estiloAle)) {
-      x.save();
-      if (p.fusao) {
-        x.beginPath();
-        cir ? x.ellipse(q.mx, q.my, q.w / 2 - e, q.h / 2 - e, 0, 0, 7) : x.rect(q.x + e, q.y + e, q.w - 2 * e, q.h - 2 * e);
-        x.clip();
-      }
-      marca(x, q, est, { c: tinta(q, p.cor, 0), cir, e, f, u, r: rng(q.id * 53 + k), leve: true, tx, nome: `Objeto ${q.id}` });
-      x.restore();
-    }
-    if (p.texto) {
-      x.fillStyle = est === 'Preenchido' && p.pos === 'Centro' && !p.separar ? '#000' : tinta(q, ct, 4);
-      const s =
-        p.conteudo === 'Posição'
-          ? `${Math.round(q.mx)}, ${Math.round(q.my)}`
-          : p.conteudo === 'Contagem'
-            ? String(q.id).padStart(2, '0')
-            : p.conteudo === 'Personalizado'
-              ? p.frase
-              : (h1(q.id, k + 6) * 9.9999).toFixed(4);
-      tx(s, q.mx, p.pos === 'Topo' ? q.y + f * 0.9 : p.pos === 'Base' ? q.y + q.h - f * 0.9 : q.my);
-    }
-  }
-  x.globalAlpha = 1;
-}

@@ -98,7 +98,13 @@ app.whenReady().then(() => {
     const u = new URL(r.url),
       f = path.normalize(path.join(RAIZ, decodeURIComponent(u.pathname)));
     if (!f.startsWith(RAIZ + path.sep)) return new Response('', { status: 403 });
-    return net.fetch(pathToFileURL(f).toString()).catch(() => new Response('', { status: 404 }));
+    const resp = await net.fetch(pathToFileURL(f).toString()).catch(() => null);
+    if (!resp) return new Response('', { status: 404 });
+    // Estes cabeçalhos isolam a página, o que libera vários núcleos para o detector de objetos.
+    const cab = new Headers(resp.headers);
+    cab.set('Cross-Origin-Opener-Policy', 'same-origin');
+    cab.set('Cross-Origin-Embedder-Policy', 'require-corp');
+    return new Response(resp.body, { status: resp.status, headers: cab });
   });
   criar();
 });

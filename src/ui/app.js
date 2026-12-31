@@ -10,6 +10,7 @@ import { paramsSub } from '../efeitos/subfiltros.js';
 import { dialogoExportar } from './exportar.js';
 import { carregarVideo } from './video.js';
 import { esfera } from './esfera.js';
+import { sinais, andamento, esquecer, achados } from '../ia/objetos.js';
 import { ICONES_CATEGORIA, ICONES_CAMADA } from './icones.js';
 import { AJUSTES_MINIATURA } from './miniaturas.js';
 const $ = s => document.querySelector(s),
@@ -114,6 +115,7 @@ function processar(leve) {
     return;
   }
   desenhar();
+  mostrarAnalise();
   if (!leve) {
     m.sincronizar();
     tempo = performance.now() - t;
@@ -186,6 +188,25 @@ function avisar(t, erro, acao) {
   tAv = setTimeout(() => (a.textContent = ''), erro ? 9000 : 6000);
 }
 m.aoPerder = () => avisar('A placa de vídeo reiniciou. Guarde seus ajustes como predefinição, se quiser, e abra o Retícula de novo.', true);
+
+// ── Análise de objetos: roda ao fundo e atualiza a tela conforme encontra ──
+function mostrarAnalise() {
+  const a = $('#analise'),
+    usa = camadas.some(c => !c.oculta && EFEITOS[c.efeito]?.objetos?.({ ...padroes(EFEITOS[c.efeito]), ...c.v })),
+    k = usa ? andamento(doc.fonte) : null;
+  a.hidden = k === null;
+  if (k === null) return;
+  a.firstElementChild.value = k;
+  a.lastElementChild.textContent = doc.video ? `Procurando objetos no vídeo: ${Math.floor(k * 100)}%` : 'Procurando objetos';
+}
+sinais.aoMudar = () => {
+  mostrarAnalise();
+  if (!tocando && !buscando && $('#dlg').open === false) pedir();
+};
+sinais.aoFalhar = e => {
+  mostrarAnalise();
+  avisar('O reconhecimento de objetos não abriu neste computador (' + e.message.slice(0, 120) + '). O resto continua funcionando.', true);
+};
 
 // ── Tempo: animação de efeitos e vídeo ─────────────────────────────────────
 const duracao = () => (doc.video ? doc.video.duration : durAnim),
@@ -266,7 +287,7 @@ function passo() {
   $('#rotulo').textContent = `${seg(tAgora)} / ${seg(duracao())} s`;
   requestAnimationFrame(passo);
 }
-/** O modo Movimento compara com um instante anterior: ao parar num ponto qualquer, passa antes por esse instante. */
+/** Alguns efeitos comparam com instantes anteriores: ao parar num ponto qualquer, passa antes por eles. */
 async function preparar(x) {
   for (const c of doc.video ? camadas.filter(c => !c.oculta && EFEITOS[c.efeito].antes) : [])
     for (const a of EFEITOS[c.efeito].antes({ ...padroes(EFEITOS[c.efeito]), ...c.v }))
@@ -275,13 +296,6 @@ async function preparar(x) {
         await irQuadro(tAgora);
         processar(true);
       }
-  const d = doc.video && camadas.find(c => !c.oculta && c.efeito === 'movimento' && c.v.detec === 'Movimento');
-  if (!d) return;
-  const i = d.v.intervalo / 1000,
-    a = x >= i ? x - i : x + i;
-  tAgora = a;
-  await irQuadro(a);
-  processar(true);
 }
 let buscando = false,
   proxT = null;
@@ -342,6 +356,7 @@ function definir(t, nome, branca, video = null, arquivo = null) {
   tAgora = 0;
   doc.video = video;
   doc.arquivo = arquivo;
+  esquecer(doc.fonte);
   if (doc.fonte) m.apagar(doc.fonte);
   if (res) {
     m.soltar(res);
@@ -417,7 +432,7 @@ const mudar = (k, v, nome, final) => {
   registrar(nome, `${c.id}.${k}`);
   marcarModelo();
   barra();
-  if (final && doc.video && !tocando && ((k === 'detec' && v === 'Movimento') || EFEITOS[c.efeito].antes)) buscar(tAgora);
+  if (final && doc.video && !tocando && EFEITOS[c.efeito].antes) buscar(tAgora);
   else pedir(!final);
   if (final) marcacoes();
 };
@@ -593,7 +608,7 @@ function consoleEfeito() {
       c.v = { ...padroes(ef), ...clone(v), ...fotosDe(ef, c.v) };
       registrar(`${ef.nome}: ${n}`);
       painel();
-      if (c.v.detec === 'Movimento' && doc.video && !tocando) buscar(tAgora);
+      if (EFEITOS[c.efeito].antes && doc.video && !tocando) buscar(tAgora);
       else pedir();
     };
   const L = [...(ef.modelos || [])];
@@ -789,7 +804,7 @@ function painel() {
         tem = false;
         continue;
       }
-      const s = (!p.q || p.q(c.v)) && !(doc.video ? p.soFoto : p.soVideo);
+      const s = (!p.q || p.q(c.v, !!doc.video)) && !(doc.video ? p.soFoto : p.soVideo);
       n.hidden = !s;
       tem ||= s;
     }
@@ -1421,6 +1436,7 @@ if (new URLSearchParams(location.search).has('automacao'))
     tocar,
     parar,
     buscar,
+    objetos: () => achados(doc.fonte),
     tempo: () => ({ tAgora, tocando, tem: temTempo(), dur: duracao() }),
   };
 catalogo();

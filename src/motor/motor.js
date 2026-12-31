@@ -153,7 +153,7 @@ export class Motor {
     const w = fonte.videoWidth || fonte.naturalWidth || fonte.width,
       h = fonte.videoHeight || fonte.naturalHeight || fonte.height;
     this.amostragem(suave ? gl.LINEAR : gl.NEAREST);
-    return { tex, w, h, mips: false, video: !!fonte.videoWidth };
+    return { tex, w, h, mips: false, ...(fonte.videoWidth ? { video: true, url: fonte.src, duracao: fonte.duration } : {}) };
   }
   /** Troca o conteúdo de uma textura pelo quadro atual do vídeo. */
   quadro(t, video) {

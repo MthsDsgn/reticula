@@ -39,6 +39,16 @@ app.whenReady().then(async () => {
       confere((await roda(efeitos)) === id && !aviso, `aplica ${id}`);
     }
 
+    // o rastreio reconhece o gato da foto de exemplo sem travar a tela
+    await roda("window.__app.aplicar('movimento')");
+    await ate(
+      "document.querySelector('#analise').hidden === false || window.__app.objetos().length > 0",
+      'a procura por objetos começa',
+      8000,
+    );
+    await ate("window.__app.objetos().includes('gato')", 'reconhece o gato da foto de exemplo');
+    await ate("document.querySelector('#analise').hidden", 'o aviso de análise some no fim');
+
     await roda("document.querySelector('.ef[data-id=crt] .soma').click()");
     await ate(`${efeitos} === 'jornal,crt' || ${efeitos}.endsWith(',crt')`, 'soma um efeito por cima');
     await roda("document.querySelector('#desfazer').click()");

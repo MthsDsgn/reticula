@@ -63,12 +63,22 @@ Efeitos com várias etapas usam `render(ctx)` no lugar de `glsl`. Veja `desfoque
 - A barra de tempo só aparece quando há algo que se move: um efeito com `anima` ou um vídeo aberto.
 - O MP4 (H.264) é montado quadro a quadro no computador, pelo codificador do próprio Electron. O áudio do vídeo original é mantido.
 
-## Rastreio de movimento
+## Rastreios
 
-- Lembra de um quadro para o outro. O estado fica preso à camada (`WeakMap`) e é refeito quando o tempo volta ou pula.
-- A detecção roda numa grade de 160 células no lado maior, igual na prévia e na exportação. A suavização usa segundos, não quadros.
+Os dois rastreios usam as mesmas peças:
+
+- **`src/ia/`: objetos.** `trabalhador.js` roda o modelo YOLOX num Web Worker, com ONNX Runtime em WebAssembly. `objetos.js` percorre o vídeo inteiro num elemento à parte (um quadro a cada 0,1 a 0,2 s, começando perto do ponto da tela) e liga as caixas em caminhos. Como o caminho usa o antes e o depois, o resultado é igual na prévia, ao pular no tempo e na exportação.
+- **`src/efeitos/deteccao.js`: movimento e destaques.** Um ponto só conta como movimento se for diferente de quatro quadros anteriores, do mais próximo a 0,9 s atrás. Antes de comparar, o deslocamento, o zoom e o giro da câmera são estimados e descontados.
+- **`src/efeitos/seguidor.js`: identidade.** Casa as regiões de um quadro com as do anterior, usando posição prevista, tamanho e velocidade. O estado fica preso à camada (`WeakMap`) e é refeito quando o tempo volta ou pula.
+- **`src/efeitos/marcas.js`: desenho.** Tudo é sorteado pelo número da região, então cor, texto e ligações não trocam de um quadro ao outro.
+
+Mais detalhes:
+
+- A exportação chama `src/ui/preparar.js`, que espera a análise terminar.
+- As grades de leitura têm tamanho fixo (160, 220 ou 224 células no lado maior), iguais na prévia e na exportação. A suavização usa segundos, não quadros.
 - Em foto não há memória: a animação é calculada só a partir do instante, por isso o ciclo fecha.
-- Parâmetros com `soVideo` ou `soFoto` só aparecem no tipo de arquivo certo.
+- O processo principal envia os cabeçalhos COOP e COEP. Sem eles, o detector usaria um núcleo só do processador.
+- Parâmetros com `soVideo` ou `soFoto` só aparecem no tipo de arquivo certo. A condição `q(valores, video)` de cada controle também recebe se há um vídeo aberto.
 
 ## Testes
 

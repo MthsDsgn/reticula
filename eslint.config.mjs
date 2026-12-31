@@ -10,9 +10,10 @@ export default [
   },
   // Código que roda dentro da janela. `nativo` é a ponte criada em src/main/preload.cjs.
   {
-    files: ['src/{efeitos,motor,ui}/**/*.js', 'tests/*.js'],
+    files: ['src/{efeitos,ia,motor,ui}/**/*.js', 'tests/*.js'],
     languageOptions: { globals: { ...globals.browser, nativo: 'readonly' } },
   },
+  { files: ['src/ia/trabalhador.js'], languageOptions: { globals: globals.worker } },
   // Código que roda no Node.
   { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs', globals: globals.node } },
   { files: ['scripts/**', '*.mjs'], languageOptions: { globals: globals.node } },

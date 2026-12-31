@@ -8,6 +8,9 @@ import { padroes } from '../src/motor/contexto.js';
 import { gerar } from '../src/ui/exportar.js';
 import { gerarVideo, carregarVideo } from '../src/ui/video.js';
 import { guardarImagem } from '../src/motor/imagens.js';
+import { prepararObjetos } from '../src/ui/preparar.js';
+import { nomeDe } from '../src/ia/objetos.js';
+import { novoEstado, avancar, seguir } from '../src/efeitos/seguidor.js';
 const opcoes = new URLSearchParams(location.search),
   atualizar = opcoes.has('atualizar'),
   completo = atualizar || opcoes.has('completo'),
@@ -40,6 +43,8 @@ const imagem = async (u, b) => {
 };
 const F = m.textura(await imagem('imagens/astronauta.png')),
   S = 384;
+// O detector trabalha ao fundo: os testes de imagem esperam por ele antes de começar.
+for (const precisao of ['Alta', 'Rápida']) await prepararObjetos(m, { fonte: F }, [{ efeito: 'movimento', v: { precisao } }]);
 const pixels = (i, w = i.width, h = i.height) => {
   const k = document.createElement('canvas');
   k.width = w;
@@ -177,7 +182,12 @@ if (completo) {
         anim = p.n.startsWith('Animação');
         continue;
       }
-      if (!['faixa', 'op', 'chave', 'cor', 'grad', 'texto'].includes(p.t) || p.soVideo || (ef.id === 'movimento' && p.k === 'original'))
+      if (
+        !['faixa', 'op', 'chave', 'cor', 'grad', 'texto'].includes(p.t) ||
+        p.soVideo ||
+        p.k === 'certeza' ||
+        (ef.id === 'movimento' && p.k === 'original')
+      )
         continue;
       const cs = cen.filter(c => !p.q || p.q({ ...padroes(ef), ...c }));
       if (!cs.length) {
@@ -222,21 +232,21 @@ if (completo) {
   k.width = 640;
   k.height = 360;
   const x = k.getContext('2d'),
-    Fv = { video: true },
-    quadro = t => {
-      x.fillStyle = '#101418';
-      x.fillRect(0, 0, 640, 360);
-      x.fillStyle = '#fff';
-      x.fillRect(560, 40, 40, 40);
-      x.beginPath();
-      x.arc(80 + t * 220, 200, 26, 0, 7);
-      x.fill();
-      const n = m.textura(k);
-      if (Fv.tex) m.apagar(Fv);
-      Object.assign(Fv, n, { video: true });
-    };
+    Fv = { video: true };
+  let quadro = t => {
+    x.fillStyle = '#101418';
+    x.fillRect(0, 0, 640, 360);
+    x.fillStyle = '#fff';
+    x.fillRect(560, 40, 40, 40);
+    x.beginPath();
+    x.arc(80 + t * 220, 200, 26, 0, 7);
+    x.fill();
+    const n = m.textura(k);
+    if (Fv.tex) m.apagar(Fv);
+    Object.assign(Fv, n, { video: true });
+  };
   const espia = async (v, lado, ate = 1.5, fps = 30) => {
-    const c = [{ efeito: 'movimento', v }],
+    const c = [{ efeito: 'movimento', v: { detec: 'Brilho', ...v } }],
       out = [],
       orig = mv.regioes;
     mv.regioes = function (ctx) {
@@ -276,6 +286,44 @@ if (completo) {
   console.log(
     `Rastreio em vídeo: 1 identidade em ${a.length} quadros, erro ${(e0 * 100).toFixed(1)}%, atraso suavizado ${(e1 * 100).toFixed(1)}%`,
   );
+  // câmera andando sobre uma foto, com um disco que se move por conta própria: só o disco conta como movimento
+  {
+    const fundo = await imagem('imagens/cafe.png'),
+      antigo = quadro,
+      onde = t => 420 - t * 190;
+    quadro = t => {
+      x.drawImage(fundo, 60 + t * 90, 30, 400, 225, 0, 0, 640, 360);
+      x.fillStyle = '#2bd4ff';
+      x.beginPath();
+      x.arc(onde(t), 120, 24, 0, 7);
+      x.fill();
+      const n = m.textura(k);
+      m.apagar(Fv);
+      Object.assign(Fv, n, { video: true });
+    };
+    const q = (await espia({ detec: 'Movimento' }, 480, 1.6)).slice(18).map(L => L.filter(r => r.al > 0.5)),
+      noDisco = q.filter((L, i) => L.some(r => Math.abs(r.x - onde((i + 18) / 30) / 640) < 0.05 && Math.abs(r.y - 1 / 3) < 0.08)).length,
+      sobra = q.reduce((s, L) => s + L.length, 0) / q.length;
+    ok(noDisco / q.length > 0.9, `câmera em movimento: perdeu o alvo em ${q.length - noDisco} de ${q.length} quadros`);
+    ok(
+      sobra < 1.6,
+      `câmera em movimento: marcou ${sobra.toFixed(1)} regiões por quadro, com um só alvo: ${JSON.stringify(q.map(L => L.map(r => [r.id % 1000, +r.x.toFixed(2), +r.y.toFixed(2)].join())))}`,
+    );
+    console.log(`Movimento com a câmera andando: alvo em ${noDisco} de ${q.length} quadros, ${sobra.toFixed(1)} região por quadro`);
+    quadro = antigo;
+  }
+  // um alvo que some por 0,3 s volta com a mesma identidade
+  {
+    const E = novoEstado(),
+      ids = new Set();
+    for (let i = 0; i < 40; i++) {
+      const t = i / 30,
+        some = i > 15 && i < 25;
+      seguir(E, some ? [] : [{ x: 0.2 + t * 0.4, y: 0.5, w: 0.1, h: 0.1 }], avancar(E, t), { raio: 0.05, asp: 0.56, memoria: 0.6 });
+      E.faixas.forEach(f => ids.add(f.id));
+    }
+    ok(ids.size === 1, `o alvo escondido voltou como outro (${ids.size} identidades)`);
+  }
   m.apagar(Fv);
   {
     const jt = o => {
@@ -284,7 +332,7 @@ if (completo) {
           F,
           [
             { efeito: 'ascii', v: { seq: 'Mínima' } },
-            { efeito: 'movimento', v: { original: o, auto: false, limiar: 170 } },
+            { efeito: 'movimento', v: { detec: 'Brilho', original: o, auto: false, limiar: 170 } },
           ],
           { saida: [384, 384] },
         ),
@@ -502,6 +550,87 @@ try {
   console.log(`MP4: ${s.quadros} quadros, ${(s.dados.byteLength / 1e3).toFixed(0)} KB, cor ${z.toFixed(1)} dB, emenda ${e.toFixed(1)} dB`);
 } catch (e) {
   ok(false, 'MP4: ' + e.message);
+}
+// 4c. objetos: reconhece na foto e, no vídeo, mantém a identidade e dá o mesmo resultado ao pular no tempo
+{
+  const ve = async (fonte, v, t = 0, dur = 1) => {
+    const ef = EFEITOS.movimento,
+      orig = ef.regioes;
+    let q;
+    ef.regioes = function (ctx) {
+      const r = orig.call(this, ctx);
+      q = r.R.map(o => ({ id: o.id, n: o.n, nome: o.tipo === undefined ? '' : nomeDe(o.tipo), x: o.mx / ctx.w, y: o.my / ctx.h }));
+      return r;
+    };
+    try {
+      m.soltar(renderizar(m, fonte, [{ efeito: 'movimento', v: { detec: 'Objetos', suavizar: 0, ...v } }], { saida: [320, 320], t, dur }));
+    } finally {
+      ef.regioes = orig;
+    }
+    return q;
+  };
+  const nomes = async (arq, precisao) => {
+    const T = m.textura(await imagem('imagens/' + arq));
+    await prepararObjetos(m, { fonte: T }, [{ efeito: 'movimento', v: { precisao } }]);
+    const r = (await ve(T, { precisao, certeza: 40 })).map(q => q.nome);
+    m.apagar(T);
+    return r;
+  };
+  const gente = await nomes('astronauta.png', 'Rápida'),
+    cafe = await nomes('cafe.png', 'Alta');
+  ok(gente.includes('pessoa'), `não reconheceu a astronauta: ${gente}`);
+  ok(cafe.includes('copo'), `não reconheceu a xícara: ${cafe}`);
+  {
+    const T = m.textura(await imagem('imagens/cafe.png')),
+      conta = async certeza => (
+        await prepararObjetos(m, { fonte: T }, [{ efeito: 'movimento', v: {} }]),
+        (await ve(T, { certeza })).length
+      );
+    ok((await conta(15)) > (await conta(90)), 'a certeza mínima não muda nada');
+    m.apagar(T);
+  }
+  {
+    const ns = (await ve(F, { detec: 'Automático' })).map(q => q.n).sort((a, b) => a - b);
+    ok(
+      ns.length > 3 && new Set(ns).size === ns.length && ns.every(n => n >= 1 && n < 1000),
+      `números repetidos ou fora de ordem nas regiões: ${ns}`,
+    );
+  }
+  // vídeo: a foto da astronauta desliza por um fundo cinza
+  const k = document.createElement('canvas'),
+    x = k.getContext('2d'),
+    foto = await imagem('imagens/astronauta.png'),
+    enc = [];
+  k.width = k.height = 480;
+  const T = m.textura(k),
+    s = await gerarVideo(m, { fonte: T, w: 480, h: 480, video: null }, [], {
+      w: 480,
+      h: 480,
+      fps: 20,
+      dur: 2,
+      q: 90,
+      irQuadro: async t => {
+        x.fillStyle = '#7a7d80';
+        x.fillRect(0, 0, 480, 480);
+        x.drawImage(foto, 20 + t * 100, 100, 260, 260);
+        const n = m.textura(k);
+        m.gl.deleteTexture(T.tex);
+        Object.assign(T, n);
+      },
+    }),
+    v = await carregarVideo(new Blob([s.dados], { type: 'video/mp4' })),
+    V = m.textura(v);
+  await prepararObjetos(m, { fonte: V }, [{ efeito: 'movimento', v: { detec: 'Objetos' } }], { todo: true });
+  for (let i = 0; i < 20; i++) enc.push((await ve(V, {}, i / 10, 2)).find(q => q.nome === 'pessoa'));
+  const ids = new Set(enc.map(q => q?.id)),
+    volta = (await ve(V, {}, 0.7, 2)).find(q => q.nome === 'pessoa');
+  ok(ids.size === 1 && !ids.has(undefined), `objeto em vídeo trocou de identidade: ${[...ids]}`);
+  ok(enc[18]?.x - enc[2]?.x > 0.28 && enc[18]?.x - enc[2]?.x < 0.4, `objeto em vídeo não acompanha: ${enc[2]?.x} a ${enc[18]?.x}`);
+  ok(volta && Math.abs(volta.x - enc[7].x) < 1e-6 && volta.id === enc[7].id, 'objeto em vídeo: pular no tempo muda o resultado');
+  console.log(`Objetos: ${[...new Set([...gente, ...cafe])].join(', ')}; em vídeo, ${ids.size} identidade em ${enc.length} instantes`);
+  URL.revokeObjectURL(v.src);
+  m.apagar(V);
+  m.apagar(T);
 }
 // 5. combinação de camadas e memória estável
 {

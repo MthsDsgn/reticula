@@ -2,6 +2,7 @@ import { el, controle } from './controles.js';
 import { faixa, opcoes, cor } from '../motor/contexto.js';
 import { renderizar } from '../motor/pilha.js';
 import { gerarVideo } from './video.js';
+import { prepararObjetos } from './preparar.js';
 const F = { PNG: ['png', 'image/png'], 'PNG 16 bits': ['png'], JPEG: ['jpg', 'image/jpeg'], WebP: ['webp', 'image/webp'], MP4: ['mp4'] };
 const op = { formato: 'PNG', tam: 'Original', lado: 3840, q: 92, fundo: '#ffffff', fps: '30', fechar: true, qv: 85 };
 const medida = (doc, o, max) => {
@@ -12,6 +13,7 @@ const medida = (doc, o, max) => {
 };
 /** Gera o arquivo final. Exposto para os testes automáticos. */
 export async function gerar(m, doc, camadas, o, t = 0, dur = 5) {
+  await prepararObjetos(m, doc, camadas, { t });
   const [w, h] = medida(doc, o, m.maximo),
     r = renderizar(m, doc.fonte, camadas, { saida: [w, h], t, dur }),
     [ext, mime] = F[o.formato];
@@ -117,8 +119,8 @@ export function dialogoExportar({ m, doc, camadas, tempo = {}, dlg, avisar, ocup
   const filme = async () => {
     const sinal = {},
       bar = el('progress', { max: 1, value: 0 }),
-      tx = el('p', { className: 'nota' }, 'Preparando…'),
-      i0 = performance.now();
+      tx = el('p', { className: 'nota' }, 'Preparando…');
+    let i0 = 0;
     dlg.replaceChildren(
       el(
         'div',
@@ -135,6 +137,15 @@ export function dialogoExportar({ m, doc, camadas, tempo = {}, dlg, avisar, ocup
     };
     const [w, h] = medida(doc, op, m.maximo);
     try {
+      await prepararObjetos(m, doc, camadas, {
+        todo: true,
+        sinal,
+        progresso: k => {
+          bar.value = k;
+          tx.textContent = `Procurando objetos no vídeo: ${Math.floor(k * 100)}%`;
+        },
+      });
+      i0 = performance.now();
       const s = await gerarVideo(m, doc, camadas, {
         w,
         h,

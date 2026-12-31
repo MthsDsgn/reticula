@@ -11,8 +11,9 @@ export const AJUSTES_MINIATURA = {
   pixelsort: { larg: 9, compr: 260, sel: 45 },
   vidro: { tamanho: 0.95 },
   topografia: { niveis: 9, linha: 1.6, detalhe: 7 },
-  rastreio: { max: 7, fonte: 30, esp: 3, tam: 200, taxa: 0.8 },
+  rastreio: { detec: 'Brilho', forma: 'Quadrado', conteudo: 'Aleatório', max: 7, fonte: 30, esp: 3, tam: 200, taxa: 0.8 },
   movimento: {
+    detec: 'Brilho',
     forma: 'Círculo',
     estilo: 'Preenchido',
     limite: 58,

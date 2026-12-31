@@ -6,7 +6,7 @@
 
 **Editor de efeitos para fotos e vídeos. Offline, gratuito e acelerado pela placa de vídeo.**
 
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.5.1-black)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-1.6.0-black)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-black)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-black)](LICENSE)
 [![Verificar](https://github.com/MthsDsgn/reticula/actions/workflows/verificar.yml/badge.svg)](https://github.com/MthsDsgn/reticula/actions/workflows/verificar.yml)
@@ -21,6 +21,7 @@ O Retícula transforma fotos e vídeos com **34 efeitos**: meio-tom, ASCII, glit
 
 - **Nada sai do seu computador.** O programa bloqueia qualquer acesso à internet.
 - **Foto e vídeo.** Todos os efeitos funcionam nos dois, e uma foto pode virar vídeo animado.
+- **Reconhece objetos sem internet.** Os rastreios identificam 80 tipos (pessoas, carros, animais, coisas) e acompanham cada um pelo vídeo.
 - **A prévia é igual ao arquivo final**, mesmo em 4K.
 - **Camadas** com opacidade, modos de mesclagem, histórico e comparação com o original.
 - **Exporta** em PNG, PNG de 16 bits, JPEG, WebP e MP4 (H.264, com o som do vídeo original).
@@ -95,19 +96,21 @@ O resultado fica em `dist/Reticula-win32-x64`. Para distribuir, compacte essa pa
 - [Electron](https://www.electronjs.org/): janela e acesso a arquivos
 - WebGL2 e GLSL: os efeitos, em 16 bits por canal
 - WebCodecs e [mp4-muxer](https://github.com/Vanilagy/mp4-muxer): gravação de vídeo
+- [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) e [YOLOX](https://github.com/Megvii-BaseDetection/YOLOX): reconhecimento de objetos no próprio computador
 - JavaScript puro (módulos ES), HTML e CSS, sem framework e sem etapa de compilação
 
 ## Estrutura de pastas
 
 ```text
 reticula/
-├── assets/          Fontes, ícones e foto de exemplo
+├── assets/          Fontes, ícones, foto de exemplo e modelos de reconhecimento
 ├── docs/            Arquitetura, material de terceiros e imagens
 ├── scripts/         Empacotamento
 ├── src/
 │   ├── main/        Processo principal: janela e arquivos
 │   ├── motor/       Motor de imagem em WebGL2 e camadas
 │   ├── efeitos/     Um arquivo por efeito e o catálogo
+│   ├── ia/          Reconhecimento de objetos
 │   ├── ui/          Interface, exportação e vídeo
 │   └── terceiros/   Bibliotecas de fora, com licença
 └── tests/           Testes automáticos e imagens de referência

@@ -7,6 +7,8 @@
 *.ico   binary
 *.woff2 binary
 *.mp4   binary
+*.onnx  binary
+*.wasm  binary
 
 # Não contam nas estatísticas de linguagem do GitHub.
 src/terceiros/** linguist-vendored
