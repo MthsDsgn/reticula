@@ -1,15 +1,18 @@
 // Interface: estado do documento, camadas, painel, marcações sobre a imagem e atalhos.
 // O desenho em si é feito pelo motor (src/motor); aqui só se decide o que e quando desenhar.
 import { Motor } from '../motor/motor.js';
-import { renderizar, MISTURAS, animavel } from '../motor/pilha.js';
+import { renderizar, MISTURAS, animavel, CURVAS, CAMINHOS } from '../motor/pilha.js';
 import { LISTA, EFEITOS, CATEGORIAS } from '../efeitos/indice.js';
 import { padroes, faixa } from '../motor/contexto.js';
+import { coresDe } from '../efeitos/reticulas.js';
+import { sortear } from './sorteio.js';
 import { controle, el, enfeitar } from './controles.js';
 import { LISTA_GRADE, sortearCelulas } from '../efeitos/grade.js';
 import { paramsSub } from '../efeitos/subfiltros.js';
 import { dialogoExportar } from './exportar.js';
 import { carregarVideo } from './video.js';
 import { esfera } from './esfera.js';
+import { fundo } from './fundo.js';
 import { sinais, andamento, esquecer, achados } from '../ia/objetos.js';
 import { ICONES_CATEGORIA, ICONES_CAMADA } from './icones.js';
 import { AJUSTES_MINIATURA } from './miniaturas.js';
@@ -378,7 +381,7 @@ const abrir = async () => {
   const r = await nativo.abrir();
   if (r) abrirBlob(new Blob([r.dados]), r.nome);
 };
-function pagina(p) {
+function pagina(p, tipo = 'jornal') {
   const [a, b] = p.split(':').map(Number),
     f = 2160 / Math.min(a, b),
     c = el('canvas');
@@ -390,10 +393,10 @@ function pagina(p) {
     c.height *= k;
   }
   const x = c.getContext('2d');
-  x.fillStyle = '#eee9dc';
+  x.fillStyle = tipo === 'texto' ? '#0b0b0b' : '#eee9dc';
   x.fillRect(0, 0, c.width, c.height);
-  definir(m.textura(c), 'recorte', true);
-  aplicar('jornal', true);
+  definir(m.textura(c), tipo === 'texto' ? 'texto' : 'recorte', true);
+  aplicar(tipo, true);
 }
 
 // ── Camadas ───────────────────────────────────────────────────────────────
@@ -417,6 +420,7 @@ const exemplo = async id => {
   await abrirBlob(await (await fetch('../../assets/imagens/exemplo.png')).blob(), 'exemplo.png');
   if (id) aplicar(id);
 };
+fundo($('#fundo'));
 const impulso = esfera($('#esfera')),
   correr = () => {
     impulso();
@@ -445,8 +449,7 @@ function encaixar() {
   const b = doca.querySelector('[aria-selected=true]'),
     e = doca.querySelector('.encaixe');
   if (b) {
-    e.style.setProperty('--x', b.offsetLeft + 'px');
-    e.style.setProperty('--w', b.offsetWidth + 'px');
+    e.style.setProperty('--y', b.offsetTop + 'px');
   }
 }
 function categoria(c, foco) {
@@ -488,6 +491,7 @@ function catalogo() {
           onclick: () => categoria(c),
         },
         el('span', {}, c),
+        el('small', {}, c === 'Todos' ? LISTA.length : LISTA.filter(e => e.cat === c).length),
       );
       b.dataset.cat = c;
       b.setAttribute('aria-selected', c === cat);
@@ -496,7 +500,8 @@ function catalogo() {
     }
     doca.onkeydown = e => {
       const T = ['Todos', ...CATEGORIAS],
-        d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (d) e.preventDefault();
       if (d) categoria(T[(T.indexOf(cat) + d + T.length) % T.length], true);
     };
     for (const c of CATEGORIAS) {
@@ -521,7 +526,6 @@ function catalogo() {
       L.append(el('section', {}, el('h2', {}, c), g));
     }
   }
-  L.classList.toggle('uma', !q && cat !== 'Todos');
   L.querySelectorAll('.ef').forEach(d => {
     d.hidden = !casa(EFEITOS[d.dataset.id]);
     n += !d.hidden;
@@ -550,7 +554,9 @@ async function miniaturas() {
     { T: f, a: f.w / f.h > 1.5 ? [(1.5 * f.h) / f.w, 1] : [1, f.w / f.h / 1.5] },
     m.alvo(W, H),
   );
-  for (const e of LISTA) {
+  // os cartões da tela inicial vêm primeiro
+  const naFrente = e => (document.querySelector(`#flutua [data-id=${e.id}]`) ? 0 : 1);
+  for (const e of [...LISTA].sort((a, b) => naFrente(a) - naFrente(b))) {
     await new Promise(r => setTimeout(r, 24));
     if (g !== gMini) break;
     try {
@@ -563,6 +569,7 @@ async function miniaturas() {
       x.imageSmoothingQuality = 'high';
       x.clearRect(0, 0, W, H);
       x.drawImage(k, 0, 0);
+      document.querySelector(`#flutua [data-id=${e.id}] canvas`)?.getContext('2d').drawImage(k, 0, 0);
     } catch (q) {
       console.error(e.id, q);
     }
@@ -604,7 +611,8 @@ function consoleEfeito() {
   $('#guardar').hidden = !ef;
   if (!ef) return M.replaceChildren();
   const g = guardadas()[ef.id] || [],
-    usar = (n, v) => {
+    usar = (n, v, anim) => {
+      if (anim !== undefined) c.anim = clone(anim);
       c.v = { ...padroes(ef), ...clone(v), ...fotosDe(ef, c.v) };
       registrar(`${ef.nome}: ${n}`);
       painel();
@@ -624,7 +632,7 @@ function consoleEfeito() {
         'button',
         {
           title: 'Clique com o botão direito para apagar',
-          onclick: () => usar(q.nome, q.v),
+          onclick: () => usar(q.nome, q.v, q.anim || {}),
           oncontextmenu: e => {
             e.preventDefault();
             const o = guardadas();
@@ -753,8 +761,22 @@ function painel() {
       el(
         'button',
         {
+          title: 'Sortear os ajustes. Os travados com o cadeado ficam como estão',
+          onclick: () => {
+            c.v = sortear(ef, c.v, c.trava, !!doc.video);
+            registrar('Sortear ' + ef.nome);
+            painel();
+            pedir();
+          },
+        },
+        'Sortear',
+      ),
+      el(
+        'button',
+        {
           onclick: () => {
             c.v = padroes(ef);
+            delete c.anim;
             registrar('Restaurar ' + ef.nome);
             painel();
             pedir();
@@ -791,8 +813,9 @@ function painel() {
             }
             marcacoes();
           });
-    itens.push([p, n]);
-    corpo.append(n);
+    const bloco = p.t === 'grupo' ? n : ferramentas(p, n, c, ef);
+    itens.push([p, bloco]);
+    corpo.append(bloco);
   }
   const visivel = () => {
     let gr = null,
@@ -834,6 +857,77 @@ function painel() {
   corpo.append(el('div', { className: 'par' }, el('div', { className: 'nome' }, 'Mesclagem com a camada de baixo'), s));
   corpo.scrollTop = rol;
 }
+/** Cadeado (fica fora do sorteio) e relógio (o controle muda com o tempo) ao lado do nome do ajuste. */
+function ferramentas(p, n, c, ef) {
+  if (p.t === 'texto' || p.t === 'imagem') return n;
+  const presa = () => !!c.trava?.[p.k],
+    cad = el('button', { className: 'fer', innerHTML: ICONES_CAMADA.cadeado }),
+    pinta = () => {
+      cad.ariaPressed = String(presa());
+      cad.title = cad.ariaLabel = presa() ? 'Travado: o sorteio não mexe' : 'Travar no sorteio';
+    };
+  cad.onclick = e => {
+    e.preventDefault();
+    c.trava = { ...c.trava, [p.k]: !presa() };
+    pinta();
+  };
+  pinta();
+  if (p.t !== 'faixa') {
+    (n.querySelector(':scope > .nome') || n).insertBefore(cad, (n.querySelector(':scope > .nome') || n).childNodes[1] || null);
+    return n;
+  }
+  const a = c.anim?.[p.k],
+    rel = el('button', {
+      className: 'fer',
+      innerHTML: ICONES_CAMADA.relogio,
+      ariaPressed: String(!!a),
+      title: a ? 'Parar de animar' : 'Animar este ajuste',
+      ariaLabel: (a ? 'Parar de animar ' : 'Animar ') + p.n,
+    });
+  rel.onclick = e => {
+    e.preventDefault();
+    c.anim = { ...c.anim };
+    if (a) delete c.anim[p.k];
+    else {
+      const x = c.v[p.k],
+        meio = (p.min + p.max) / 2;
+      c.anim[p.k] = { de: x, para: x < meio ? p.max : p.min, curva: 'Suave', modo: 'Vai e volta', voltas: 1 };
+    }
+    registrar(`${a ? 'Parar' : 'Animar'} ${p.n}`);
+    painel();
+    pedir();
+  };
+  if (!a) {
+    n.querySelector('label').insertBefore(el('span', { className: 'fers' }, cad, rel), n.querySelector('.num'));
+    return n;
+  }
+  // animado: dois valores no lugar de um
+  const muda = (k, v, fim) => {
+      a[k] = v;
+      registrar(`${ef.nome}: ${p.n}`, `${c.id}.anim.${p.k}.${k}`);
+      pedir(!fim);
+    },
+    escolha = (k, nome, L) =>
+      el(
+        'label',
+        {},
+        nome,
+        el(
+          'select',
+          { ariaLabel: nome, onchange: e => muda(k, e.target.value, true) },
+          ...L.map(q => el('option', { selected: q === a[k] }, q)),
+        ),
+      );
+  return el(
+    'div',
+    { className: 'par movendo' },
+    el('div', { className: 'nome' }, p.n, el('span', { className: 'fers' }, cad, rel)),
+    controle({ ...p, n: 'De', sorteio: false }, a.de, (v, fim) => muda('de', v, fim)),
+    controle({ ...p, n: 'Para', sorteio: false }, a.para, (v, fim) => muda('para', v, fim)),
+    el('div', { className: 'dupla' }, escolha('modo', 'Caminho', CAMINHOS), escolha('curva', 'Ritmo', Object.keys(CURVAS))),
+    controle(faixa('', 'Repetições', 1, 20, 1, 1), a.voltas, (v, fim) => muda('voltas', v, fim)),
+  );
+}
 function mover(i, d) {
   const [c] = camadas.splice(i, 1);
   camadas.splice(i + d, 0, c);
@@ -865,6 +959,7 @@ function nomear() {
               v: Object.fromEntries(
                 Object.entries(clone(c.v)).filter(([k]) => EFEITOS[c.efeito].params.find(p => p.k === k)?.t !== 'imagem'),
               ),
+              ...(Object.keys(c.anim || {}).length ? { anim: clone(c.anim) } : {}),
             });
             guardar(o);
             painel();
@@ -872,6 +967,16 @@ function nomear() {
           },
         },
         el('div', { className: 'par' }, i),
+        el(
+          'div',
+          { className: 'chips par' },
+          el(
+            'button',
+            { type: 'button', title: 'Salvar todos os seus modelos em um arquivo', onclick: exportarModelos },
+            'Exportar meus modelos',
+          ),
+          el('button', { type: 'button', title: 'Abrir modelos salvos em um arquivo', onclick: importarModelos }, 'Importar modelos'),
+        ),
         el(
           'div',
           { className: 'fim' },
@@ -882,6 +987,47 @@ function nomear() {
     ),
   );
   d.showModal();
+}
+async function exportarModelos() {
+  const o = guardadas();
+  if (!Object.values(o).some(l => l.length)) return avisar('Você ainda não guardou nenhum modelo.');
+  const r = await nativo.salvar({ nome: 'modelos-reticula', ext: 'json', dados: JSON.stringify({ reticula: 1, modelos: o }, null, 2) });
+  if (r) {
+    $('#dlg').close();
+    avisar('Modelos salvos.');
+  }
+}
+async function importarModelos() {
+  const r = await nativo.abrirTexto('Importar modelos', ['json']);
+  if (!r) return;
+  let novos = 0;
+  try {
+    const o = guardadas();
+    for (const [id, L] of Object.entries(JSON.parse(r.texto).modelos)) {
+      const ef = EFEITOS[id];
+      if (!ef || !Array.isArray(L)) continue;
+      for (const q of L) {
+        if (typeof q?.nome !== 'string' || typeof q.v !== 'object') continue;
+        // só entram controles que existem, com o mesmo tipo de valor
+        const v = Object.fromEntries(
+            Object.entries(q.v).filter(([k, x]) => {
+              const p = ef.params.find(p => p.k === k);
+              return p && p.t !== 'imagem' && typeof x === typeof p.d && Array.isArray(x) === Array.isArray(p.d);
+            }),
+          ),
+          nome = q.nome.slice(0, 40);
+        if ((o[id] ||= []).some(z => z.nome === nome && JSON.stringify(z.v) === JSON.stringify(v))) continue;
+        o[id].push({ nome, v, ...(q.anim && typeof q.anim === 'object' ? { anim: q.anim } : {}) });
+        novos++;
+      }
+    }
+    guardar(o);
+  } catch {
+    return avisar('Esse arquivo não tem modelos do Retícula.', true);
+  }
+  $('#dlg').close();
+  painel();
+  avisar(novos ? `${novos} ${novos === 1 ? 'modelo importado' : 'modelos importados'}.` : 'Nenhum modelo novo nesse arquivo.');
 }
 let pct = 30;
 function painelGrade(c) {
@@ -1345,6 +1491,37 @@ $('#mais').onclick = () => zoom(1.25);
 $('#zoom').onclick = ajustar;
 $('#exportar').onclick = exportar;
 $('#busca').oninput = catalogo;
+$('#quantos').textContent = LISTA.length;
+// quatro cartões em volta da chamada: um clique abre a foto de exemplo já com o efeito
+for (const [id, x, y, g, d] of [
+  ['textoblocos', 'left:2%', 'top:9%', -7, 0],
+  ['colunas', 'right:2%', 'top:15%', 6, -2.5],
+  ['cmyk', 'left:4.5%', 'bottom:13%', 4, -4],
+  ['solarizacao', 'right:3.5%', 'bottom:9%', -5, -5.5],
+])
+  $('#flutua').append(
+    el(
+      'button',
+      { style: `${x};${y};--g:${g}deg;--d:${d}s`, title: `Ver ${EFEITOS[id].nome} na foto de exemplo`, onclick: () => exemplo(id) },
+      el('canvas', { width: 504, height: 336 }),
+      el('span', {}, EFEITOS[id].nome),
+    ),
+  );
+[...$('#flutua').children].forEach((b, i) => (b.dataset.id = ['textoblocos', 'colunas', 'cmyk', 'solarizacao'][i]));
+$('#surpresa').onclick = async () => {
+  if (!doc.fonte) await exemplo();
+  // os rastreios dependem do conteúdo da cena, então ficam de fora
+  const L = LISTA.filter(e => !['rastreio', 'movimento', 'ajustes', camadas[sel]?.efeito].includes(e.id)),
+    ef = L[Math.floor(Math.random() * L.length)];
+  aplicar(ef.id);
+  const c = camadas[sel];
+  if (ef.modelos?.length && Math.random() < 0.5)
+    c.v = { ...padroes(ef), ...clone(ef.modelos[Math.floor(Math.random() * ef.modelos.length)][1]) };
+  else c.v = sortear(ef, c.v, {}, !!doc.video);
+  registrar('Surpresa: ' + ef.nome, 'x');
+  painel();
+  pedir();
+};
 $('#abaEd').onclick = () => {
   aba = 'ed';
   painel();
@@ -1356,7 +1533,30 @@ $('#abaHi').onclick = () => {
 const vo = $('#verOriginal');
 vo.onpointerdown = () => orig(true);
 vo.onpointerup = vo.onpointerleave = () => orig(false);
-document.querySelectorAll('[data-pag]').forEach(b => (b.onclick = () => pagina(b.dataset.pag)));
+document
+  .querySelectorAll('[data-pag]')
+  .forEach(b => (b.onclick = () => pagina(b.dataset.pag, document.querySelector('[data-tipo][aria-pressed=true]').dataset.tipo)));
+document
+  .querySelectorAll('[data-tipo]')
+  .forEach(b => (b.onclick = () => document.querySelectorAll('[data-tipo]').forEach(q => q.setAttribute('aria-pressed', q === b))));
+addEventListener('cores-da-imagem', e => {
+  if (!doc.fonte) return;
+  const r = renderizar(m, doc.fonte, [], { saida: [72, 72] });
+  e.detail.usa(
+    coresDe(m.ler(r), Math.max(2, e.detail.n)).map(
+      c =>
+        '#' +
+        c
+          .map(v =>
+            Math.round(v * 255)
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join(''),
+    ),
+  );
+  m.soltar(r);
+});
 addEventListener('keydown', e => {
   const t = e.target.matches?.('input:not([type=range]):not([type=checkbox]),textarea,select'),
     c = e.ctrlKey || e.metaKey,

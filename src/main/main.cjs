@@ -37,7 +37,7 @@ function criar() {
     show: !TESTE && !BANCADA,
     backgroundColor: '#000000',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#000000', symbolColor: '#c9c9c9', height: 36 },
+    titleBarOverlay: { color: '#000000', symbolColor: '#d8cec3', height: 55 },
     title: 'Retícula',
     icon: path.join(RAIZ, 'assets', 'icones', 'icone.png'),
     autoHideMenuBar: true,
@@ -133,13 +133,58 @@ ipcMain.handle('abrir', async () => {
 ipcMain.handle('salvar', async (_, { nome, ext, dados, px16, w, h, alfa }) => {
   const r = await dialog.showSaveDialog(janela, {
     title: 'Exportar',
-    defaultPath: path.join(app.getPath(ext === 'mp4' ? 'videos' : 'pictures'), nome + '.' + ext),
+    defaultPath: path.join(
+      app.getPath(ext === 'mp4' ? 'videos' : ['hex', 'json'].includes(ext) ? 'documents' : 'pictures'),
+      nome + '.' + ext,
+    ),
     filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
   });
   if (r.canceled) return null;
-  const b = px16 ? await png16(px16, w, h, { alfa }) : Buffer.from(dados);
+  const b = px16 ? await png16(px16, w, h, { alfa }) : typeof dados === 'string' ? Buffer.from(dados, 'utf8') : Buffer.from(dados);
   await fs.writeFile(r.filePath, b);
   return { caminho: r.filePath, bytes: b.length };
+});
+// Lote e sequência de quadros: só se grava dentro da última pasta que a pessoa escolheu.
+let pastaSaida = null;
+ipcMain.handle('pasta', async () => {
+  const r = await dialog.showOpenDialog(janela, { title: 'Escolher a pasta de saída', properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled ? null : (pastaSaida = r.filePaths[0]);
+});
+ipcMain.handle('gravarEm', async (_, nome, d) => {
+  if (!pastaSaida) throw new Error('escolha uma pasta');
+  const limpo = [...path.basename(String(nome))].map(c => (c < ' ' || '<>:"/\\|?*'.includes(c) ? '_' : c)).join('');
+  if (!limpo || limpo.startsWith('.')) throw new Error('nome de arquivo inválido');
+  const { ext: e, name } = path.parse(limpo);
+  let f = path.join(pastaSaida, limpo);
+  // nunca apaga um arquivo que já existia: acrescenta um número
+  for (let i = 2; ; i++) {
+    try {
+      await fs.writeFile(f, Buffer.from(d), { flag: 'wx' });
+      return f;
+    } catch (erro) {
+      if (erro.code !== 'EEXIST') throw erro;
+      f = path.join(pastaSaida, `${name} ${i}${e}`);
+    }
+  }
+});
+let lote = [];
+ipcMain.handle('escolherVarias', async () => {
+  const r = await dialog.showOpenDialog(janela, {
+    title: 'Escolher as imagens',
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: 'Imagens', extensions: IMGS }],
+  });
+  lote = r.canceled ? [] : r.filePaths;
+  return lote.map(f => path.basename(f));
+});
+ipcMain.handle('lerDoLote', async (_, i) => await fs.readFile(lote[i]));
+ipcMain.handle('abrirTexto', async (_, titulo, extensoes) => {
+  const r = await dialog.showOpenDialog(janela, {
+    title: String(titulo),
+    properties: ['openFile'],
+    filters: [{ name: 'Arquivos', extensions: extensoes.map(String) }],
+  });
+  return r.canceled ? null : { nome: path.basename(r.filePaths[0]), texto: (await fs.readFile(r.filePaths[0], 'utf8')).slice(0, 4e6) };
 });
 ipcMain.handle('mostrar', (_, c) => shell.showItemInFolder(c));
 if (TESTE || BANCADA) {

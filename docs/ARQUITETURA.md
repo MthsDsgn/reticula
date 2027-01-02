@@ -26,6 +26,10 @@ Aplicativo Electron (janela própria, sem navegador à parte) com motor de image
 
 - `src/motor/imagens.js` guarda as fotos extras. O parâmetro `{ t: 'imagem', k, n, d: null }` cria o seletor no painel, e a camada guarda só um código, então desfazer continua leve. No efeito, `texturaDe(ctx.m, ctx.p.foto)` devolve a textura ou `null`.
 - `src/motor/historico.js` guarda quadros anteriores do vídeo. `instantes(ctx, [0.2, 0.1])` devolve a imagem de 0,2 e de 0,1 segundo atrás. O efeito declara `antes(v)` com esses tempos, para o programa buscá-los quando o vídeo está pausado.
+- `src/motor/fontes.js` carrega as fontes do programa antes do primeiro desenho. `src/efeitos/textobase.js` mede e pinta as letras, e traz os parâmetros comuns aos efeitos de texto.
+- `src/efeitos/reticulas.js` reúne os algoritmos de pontilhado. Um novo é uma linha: `nucleo` para difusão de erro ou `limiar` para um padrão. Os padrões são equalizados, então a luz média da foto se mantém.
+- Um controle numérico animado fica em `camada.anim[k] = { de, para, curva, modo, voltas }`, e `pilha.js` calcula o valor do instante.
+- Um efeito com `vetorial` sai em SVG: quando `ctx.vetor` existe, ele escreve `ctx.vetor.svg`.
 - `src/efeitos/pecas.js` tem o grão usado pelos efeitos fotográficos.
 
 ## Como criar um efeito

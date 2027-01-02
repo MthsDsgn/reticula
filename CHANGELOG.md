@@ -1,5 +1,18 @@
 # Histórico de versões
 
+## 1.7.0
+
+- Aba Texto com três efeitos: Texto, Texto em blocos (mosaico de letras, fatias, faixas em barril, persiana) e Texto em pontos. Sete fontes novas embutidas e uso das fontes instaladas no computador.
+- Colunas de pixels: o escuro da cena vira quadradinhos de tinta e escorre em colunas, com marcação de objetos e movimento.
+- Pontilhado retrô com 72 algoritmos no lugar de 5, paletas prontas, extraídas da imagem ou importadas, forma do pixel, ajustes de tom e variação no tempo.
+- Meio-tom com ângulo, brilho, contraste, gama, suavização e textura de pontilhado.
+- Efeitos novos: Meio-tom CMYK, Brilho, Aberração cromática, JPEG corrompido e Ajustes de imagem.
+- Qualquer ajuste numérico pode ser animado, de um valor a outro, com ritmo e repetição.
+- Sortear ajustes, com cadeado no que não deve mudar, e botão Efeito surpresa.
+- Exportação em SVG (Meio-tom e Pontilhado), sequência de PNG e aplicação em várias imagens de uma vez.
+- Modelos guardados podem ser exportados e importados.
+- Interface nova, em preto e laranja, com menu lateral e catálogo em duas colunas.
+
 ## 1.6.0
 
 - Reconhecimento de objetos nos dois rastreios: 80 tipos (pessoas, veículos, animais e coisas), com nome em português. Roda no próprio computador, sem internet.

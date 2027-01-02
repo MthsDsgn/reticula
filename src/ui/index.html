@@ -10,8 +10,8 @@
     <link rel="stylesheet" href="estilo.css" />
   </head>
   <body>
-    <div id="luz" aria-hidden="true"><i></i><i></i></div>
-    <header class="topo">
+    <canvas id="fundo" aria-hidden="true"></canvas>
+    <aside class="menu">
       <div class="marca">
         <svg viewBox="0 0 20 20" width="24" height="24" aria-hidden="true">
           <g fill="currentColor">
@@ -27,10 +27,43 @@
           </g></svg
         ><b>Retícula</b>
       </div>
-      <div class="doca" id="doca" role="tablist" aria-label="Categorias de efeitos"><span class="encaixe" aria-hidden="true"></span></div>
-      <button id="abrir" class="prata" title="Ctrl+O">Abrir arquivo</button>
+      <p class="rotulo">Categorias</p>
+      <div class="doca" id="doca" role="tablist" aria-orientation="vertical" aria-label="Categorias de efeitos">
+        <span class="encaixe" aria-hidden="true"></span>
+      </div>
+      <div class="sorte">
+        <button id="surpresa" class="fogo" title="Aplicar um efeito ao acaso, com ajustes sorteados" aria-label="Efeito surpresa">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="2.500" y="2.500" width="11" height="11" rx="2.800" />
+            <path d="M5.800 5.800h.01M10.200 5.800h.01M8 8h.01M5.800 10.200h.01M10.200 10.200h.01" stroke-width="1.900" /></svg
+          ><span>Efeito surpresa</span>
+        </button>
+      </div>
+    </aside>
+    <header class="topo">
+      <div class="bandeja">
+        <button id="desfazer" class="ico" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">
+          <svg viewBox="0 0 16 16"><path d="M6 3 2.500 6.500 6 10M3 6.500h6.500a3.500 3.500 0 0 1 0 7H7" /></svg></button
+        ><button id="refazer" class="ico" title="Refazer (Ctrl+Y)" aria-label="Refazer">
+          <svg viewBox="0 0 16 16"><path d="m10 3 3.500 3.500L10 10M13 6.500H6.500a3.500 3.500 0 0 0 0 7H9" /></svg>
+        </button>
+      </div>
+      <span class="info" id="info"></span>
+      <div class="bandeja">
+        <button id="dividir" title="Comparar lado a lado (D)" aria-pressed="false">Comparar</button
+        ><button id="verOriginal" title="Segure para ver o original (O)">Ver original</button>
+      </div>
+      <div class="bandeja">
+        <button id="menos" class="ico" aria-label="Diminuir zoom">
+          <svg viewBox="0 0 16 16"><path d="M4 8h8" /></svg></button
+        ><button id="zoom" title="Ajustar à tela (0)">100%</button
+        ><button id="mais" class="ico" aria-label="Aumentar zoom">
+          <svg viewBox="0 0 16 16"><path d="M4 8h8M8 4v8" /></svg>
+        </button>
+      </div>
+      <button id="abrir" class="fogo" title="Ctrl+O">Abrir arquivo</button>
     </header>
-    <nav class="catalogo moldura" aria-label="Efeitos">
+    <nav class="catalogo" aria-label="Efeitos">
       <div class="dentro">
         <div class="busca">
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -42,42 +75,29 @@
       </div>
     </nav>
     <section class="centro">
-      <div class="regua">
-        <div class="bandeja">
-          <button id="desfazer" class="ico" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">
-            <svg viewBox="0 0 16 16"><path d="M6 3 2.500 6.500 6 10M3 6.500h6.500a3.500 3.500 0 0 1 0 7H7" /></svg></button
-          ><button id="refazer" class="ico" title="Refazer (Ctrl+Y)" aria-label="Refazer">
-            <svg viewBox="0 0 16 16"><path d="m10 3 3.500 3.500L10 10M13 6.500H6.500a3.500 3.500 0 0 0 0 7H9" /></svg>
-          </button>
-        </div>
-        <span class="info" id="info"></span>
-        <div class="bandeja">
-          <button id="dividir" title="Comparar lado a lado (D)" aria-pressed="false">Comparar</button
-          ><button id="verOriginal" title="Segure para ver o original (O)">Ver original</button>
-        </div>
-        <div class="bandeja">
-          <button id="menos" class="ico" aria-label="Diminuir zoom">
-            <svg viewBox="0 0 16 16"><path d="M4 8h8" /></svg></button
-          ><button id="zoom" title="Ajustar à tela (0)">100%</button
-          ><button id="mais" class="ico" aria-label="Aumentar zoom">
-            <svg viewBox="0 0 16 16"><path d="M4 8h8M8 4v8" /></svg>
-          </button>
-        </div>
-      </div>
       <main id="palco">
         <canvas id="tela"></canvas>
         <div id="sobre"></div>
         <div id="analise" role="status" hidden><progress max="1"></progress><span></span></div>
         <section id="vazio">
-          <h1><span>Abra uma</span> <mark>foto</mark> <span>ou um</span> <mark>vídeo.</mark></h1>
-          <p>Arraste para cá, cole com Ctrl+V ou escolha no computador. Tudo roda aqui, sem internet.</p>
+          <div class="arco" aria-hidden="true"></div>
+          <div id="flutua"></div>
+          <p class="selo"><i></i>Roda no seu computador, sem internet</p>
+          <h1>
+            Abra uma foto ou um vídeo <em>e escolha entre <span id="quantos"></span> efeitos</em>
+          </h1>
+          <p>Arraste para cá, cole com Ctrl+V ou escolha no computador.</p>
           <div class="acoes">
-            <button class="brilho" id="abrir2">
-              Abrir arquivo<svg viewBox="0 0 16 16"><path d="M8 12.500v-9M4 7l4-4 4 4" /></svg></button
+            <button class="fogo grande" id="abrir2">
+              Abrir arquivo<svg viewBox="0 0 16 16"><path d="M3.500 8h9M9 4.500 12.500 8 9 11.500" /></svg></button
             ><button class="contorno" id="exemplo">Usar foto de exemplo</button>
           </div>
           <div class="pag">
-            <span>Página em branco para recorte de jornal</span>
+            <span>Ou comece numa página em branco</span>
+            <div class="bandeja">
+              <button data-tipo="texto" aria-pressed="true">Texto</button
+              ><button data-tipo="jornal" aria-pressed="false">Recorte de jornal</button>
+            </div>
             <div class="bandeja">
               <button data-pag="4:5">4:5</button><button data-pag="9:16">9:16</button><button data-pag="16:9">16:9</button
               ><button data-pag="1:1">1:1</button>
@@ -93,7 +113,7 @@
         <div id="aviso" role="status"></div>
       </main>
     </section>
-    <aside class="painel moldura">
+    <aside class="painel">
       <div class="dentro">
         <div class="bandeja abas" role="tablist">
           <button role="tab" id="abaEd" aria-selected="true">Ajustes</button
@@ -102,15 +122,15 @@
         <div id="corpo"></div>
       </div>
     </aside>
-    <section class="console moldura" id="console" aria-label="Efeito atual">
+    <section class="console" id="console" aria-label="Efeito atual">
       <div class="dentro">
         <canvas id="esfera" width="120" height="120" aria-hidden="true"></canvas>
         <div class="atual"><b id="cNome"></b><span id="cSub"></span></div>
         <div class="bandeja" id="modelos" role="group" aria-label="Modelos prontos"></div>
         <button id="guardar" class="ico" title="Guardar estes ajustes como modelo" aria-label="Guardar estes ajustes como modelo">
           <svg viewBox="0 0 16 16"><path d="M4 2.500h8v11L8 10.500l-4 3z" /></svg></button
-        ><button id="exportar" class="brilho" title="Ctrl+E">
-          Exportar<svg viewBox="0 0 16 16"><path d="M8 12.500v-9M4 7l4-4 4 4" /></svg>
+        ><button id="exportar" class="fogo grande" title="Ctrl+E">
+          Exportar<svg viewBox="0 0 16 16"><path d="M3.500 8h9M9 4.500 12.500 8 9 11.500" /></svg>
         </button>
       </div>
     </section>

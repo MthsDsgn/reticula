@@ -18,9 +18,9 @@ export function esfera(c) {
   const pinta = () => {
     x.clearRect(0, 0, W, W);
     const g = x.createRadialGradient(W * 0.36, W * 0.26, 2, W / 2, W / 2, R + 3);
-    g.addColorStop(0, '#5c5c5c');
-    g.addColorStop(0.45, '#1d1d1d');
-    g.addColorStop(1, '#050505');
+    g.addColorStop(0, '#6b3517');
+    g.addColorStop(0.45, '#241208');
+    g.addColorStop(1, '#080403');
     x.fillStyle = g;
     x.beginPath();
     x.arc(W / 2, W / 2, R + 3, 0, 7);
@@ -30,7 +30,7 @@ export function esfera(c) {
       lx = Math.cos(ang * 0.5) * 0.55 - 0.25,
       ly = -0.62,
       lz = 0.6;
-    x.fillStyle = '#fff';
+    x.fillStyle = '#ffb27a';
     for (const [a, b, d] of P) {
       const X = a * k + d * s,
         Z = d * k - a * s;

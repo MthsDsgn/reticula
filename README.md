@@ -6,25 +6,26 @@
 
 **Editor de efeitos para fotos e vídeos. Offline, gratuito e acelerado pela placa de vídeo.**
 
-![Versão](https://img.shields.io/badge/vers%C3%A3o-1.6.0-black)
+![Versão](https://img.shields.io/badge/vers%C3%A3o-1.7.0-black)
 ![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-black)
 [![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-black)](LICENSE)
 [![Verificar](https://github.com/MthsDsgn/reticula/actions/workflows/verificar.yml/badge.svg)](https://github.com/MthsDsgn/reticula/actions/workflows/verificar.yml)
 
-![Tela do Retícula com o efeito ASCII aplicado na foto de um gato](docs/imagens/interface.png)
+![Tela do Retícula com o Pontilhado retrô aplicado na foto de um gato](docs/imagens/interface.png)
 
 </div>
 
 ## O que ele faz
 
-O Retícula transforma fotos e vídeos com **34 efeitos**: meio-tom, ASCII, glitch, tela de tubo, cianótipo, dupla exposição, rastreio de movimento e outros. Você empilha efeitos, ajusta tudo ao vivo e exporta em alta.
+O Retícula transforma fotos e vídeos com **43 efeitos**: tipografia animada, meio-tom, pontilhado com 72 algoritmos, ASCII, glitch, tela de tubo, cianótipo, dupla exposição, rastreio de movimento e outros. Você empilha efeitos, ajusta tudo ao vivo e exporta em alta.
 
 - **Nada sai do seu computador.** O programa bloqueia qualquer acesso à internet.
 - **Foto e vídeo.** Todos os efeitos funcionam nos dois, e uma foto pode virar vídeo animado.
 - **Reconhece objetos sem internet.** Os rastreios identificam 80 tipos (pessoas, carros, animais, coisas) e acompanham cada um pelo vídeo.
 - **A prévia é igual ao arquivo final**, mesmo em 4K.
 - **Camadas** com opacidade, modos de mesclagem, histórico e comparação com o original.
-- **Exporta** em PNG, PNG de 16 bits, JPEG, WebP e MP4 (H.264, com o som do vídeo original).
+- **Anima qualquer ajuste numérico**, de um valor a outro, e transforma a foto em vídeo.
+- **Exporta** em PNG, PNG de 16 bits, JPEG, WebP, SVG, sequência de PNG e MP4 (H.264, com o som do vídeo original), e aplica os mesmos efeitos em várias fotos de uma vez.
 
 ![Doze efeitos aplicados na mesma foto](docs/imagens/efeitos.jpg)
 
@@ -34,18 +35,19 @@ O Retícula transforma fotos e vídeos com **34 efeitos**: meio-tom, ASCII, glit
 -->
 
 <details>
-<summary><b>Lista completa dos 34 efeitos</b></summary>
+<summary><b>Lista completa dos 43 efeitos</b></summary>
 
-| Aba          | Efeitos                                                                                        |
-| ------------ | ---------------------------------------------------------------------------------------------- |
-| Impressão    | Meio-tom, Pontilhado retrô, ASCII, Planilha, Fotocópia                                         |
-| Fotografia   | Solarização, Cianótipo, Tricromia, Filme experimental, Sopa de filme, Halação, Dupla exposição |
-| Sinal e tela | Glitch digital, Tela de tubo, Pixel sort, Linhas em relevo                                     |
-| Distorção    | Vidro, Câmera, Loop infinito, Caleidoscópio, Scanner arrastado, Ecos de contorno               |
-| Luz e cor    | Desfoque de movimento, Recolorir, Aura granulada                                               |
-| Textura      | Curvas de nível, Pinceladas, Relevo                                                            |
-| Mosaico      | Blocos de montar, Mosaico de células, Grade de efeitos                                         |
-| Gráfico      | Rastreio de regiões, Rastreio de movimento, Recorte de jornal                                  |
+| Aba          | Efeitos                                                                                          |
+| ------------ | ------------------------------------------------------------------------------------------------ |
+| Texto        | Texto, Texto em blocos, Texto em pontos                                                          |
+| Impressão    | Meio-tom, Meio-tom CMYK, Pontilhado retrô, ASCII, Planilha, Fotocópia                            |
+| Fotografia   | Solarização, Cianótipo, Tricromia, Filme experimental, Sopa de filme, Halação, Dupla exposição   |
+| Sinal e tela | Glitch digital, Tela de tubo, JPEG corrompido, Pixel sort, Linhas em relevo                      |
+| Distorção    | Vidro, Câmera, Loop infinito, Caleidoscópio, Scanner arrastado, Ecos de contorno                 |
+| Luz e cor    | Desfoque de movimento, Ajustes de imagem, Recolorir, Brilho, Aberração cromática, Aura granulada |
+| Textura      | Curvas de nível, Pinceladas, Relevo                                                              |
+| Mosaico      | Blocos de montar, Mosaico de células, Grade de efeitos                                           |
+| Gráfico      | Colunas de pixels, Rastreio de regiões, Rastreio de movimento, Recorte de jornal                 |
 
 </details>
 

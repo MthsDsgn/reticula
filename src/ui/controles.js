@@ -1,4 +1,5 @@
 import { guardarImagem, imagem } from '../motor/imagens.js';
+import { lerPaleta } from '../efeitos/paletas.js';
 export function el(t, p = {}, ...f) {
   const e = document.createElement(t);
   for (const [k, v] of Object.entries(p)) {
@@ -73,6 +74,32 @@ export function controle(p, v, muda) {
     }
     return d;
   }
+  if (p.t === 'op' && p.op.length > 14) {
+    const s = el('select', { ariaLabel: p.n, onchange: () => muda(s.value, true) }),
+      item = ([k, nome]) => el('option', { value: k, selected: k === v }, nome),
+      pula = d => {
+        s.selectedIndex = (s.selectedIndex + d + s.options.length) % s.options.length;
+        muda(s.value, true);
+      },
+      seta = (d, n, c) =>
+        el('button', {
+          className: 'seta',
+          title: n,
+          ariaLabel: n,
+          innerHTML: `<svg viewBox="0 0 16 16"><path d="${c}"/></svg>`,
+          onclick: () => pula(d),
+        });
+    if (p.familias)
+      for (const [f, itens] of Object.entries(p.familias))
+        s.append(el('optgroup', { label: f }, ...p.op.filter(q => q[0] in itens).map(item)));
+    else s.append(...p.op.map(item));
+    return el(
+      'div',
+      { className: 'par' },
+      el('div', { className: 'nome' }, p.n),
+      el('div', { className: 'escolha' }, s, seta(-1, 'Anterior', 'm10 4-4 4 4 4'), seta(1, 'Próximo', 'm6 4 4 4-4 4')),
+    );
+  }
   if (p.t === 'op') {
     const c = el('div', { className: 'chips', role: 'group', ariaLabel: p.n });
     for (const [k, nome] of p.op)
@@ -135,16 +162,36 @@ export function controle(p, v, muda) {
   }
   if (p.t === 'grad') {
     let g = [...v];
-    const l = el('div', { className: 'paradas' }),
+    const max = p.max || 8,
+      presas = new Set(),
+      l = el('div', { className: 'paradas' + (p.paleta ? ' muitas' : '') }),
+      usa = (c, fim = true) => {
+        g = [...c].slice(0, max);
+        presas.clear();
+        monta();
+        muda([...g], fim);
+      },
       monta = () => {
         l.replaceChildren(
           ...g.map((c, i) => {
-            const x = el('input', { type: 'color', value: c, ariaLabel: `Cor ${i + 1}` });
+            const x = el('input', {
+              type: 'color',
+              value: c,
+              ariaLabel: `Cor ${i + 1}${presas.has(i) ? ', travada' : ''}`,
+              className: presas.has(i) ? 'presa' : '',
+              title: p.paleta ? `${c}. Botão direito: travar no sorteio` : c,
+            });
             x.oninput = () => {
               g[i] = x.value;
               muda([...g], false);
             };
             x.onchange = () => muda([...g], true);
+            if (p.paleta)
+              x.oncontextmenu = e => {
+                e.preventDefault();
+                presas.has(i) ? presas.delete(i) : presas.add(i);
+                monta();
+              };
             return x;
           }),
           el(
@@ -154,6 +201,7 @@ export function controle(p, v, muda) {
               ariaLabel: 'Remover última cor',
               disabled: g.length <= 2,
               onclick: () => {
+                presas.delete(g.length - 1);
                 g.pop();
                 monta();
                 muda([...g], true);
@@ -166,7 +214,7 @@ export function controle(p, v, muda) {
             {
               title: 'Adicionar cor',
               ariaLabel: 'Adicionar cor',
-              disabled: g.length >= 8,
+              disabled: g.length >= max,
               onclick: () => {
                 g.push(g.at(-1));
                 monta();
@@ -178,25 +226,59 @@ export function controle(p, v, muda) {
         );
       };
     monta();
+    const aviso = t => window.dispatchEvent(new CustomEvent('aviso', { detail: t })),
+      botao = (n, t, f) => el('button', { title: t, onclick: f }, n),
+      amostra = c =>
+        p.paleta
+          ? `linear-gradient(90deg,${c.map((q, i) => `${q} ${(i / c.length) * 100}% ${((i + 1) / c.length) * 100}%`).join()})`
+          : `linear-gradient(90deg,${c.join()})`;
     return el(
       'div',
       { className: 'par' },
       el('div', { className: 'nome' }, p.n),
       l,
+      p.paleta
+        ? el(
+            'div',
+            { className: 'chips acoesPaleta' },
+            botao('Da imagem', 'Montar a paleta com as cores da imagem', () =>
+              window.dispatchEvent(new CustomEvent('cores-da-imagem', { detail: { n: g.length, usa } })),
+            ),
+            botao('Sortear', 'Sortear as cores. As travadas ficam', () => {
+              const t = Math.random(),
+                passo = [0.02, 0.08, 1 / 3, 0.5, 0.15][Math.floor(Math.random() * 5)];
+              g = g.map((c, i) => {
+                if (presas.has(i)) return c;
+                const q = g.length > 1 ? i / (g.length - 1) : 0,
+                  h = ((t + passo * i + Math.random() * 0.04) % 1) * 360,
+                  s = 35 + Math.random() * 60,
+                  x = el('canvas', { width: 1, height: 1 }).getContext('2d');
+                x.fillStyle = `hsl(${h} ${s}% ${6 + q * 86}%)`;
+                x.fillRect(0, 0, 1, 1);
+                return '#' + [...x.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(z => z.toString(16).padStart(2, '0')).join('');
+              });
+              monta();
+              muda([...g], true);
+            }),
+            botao('Inverter', 'Inverter a ordem das cores', () => usa([...g].reverse())),
+            botao('Importar', 'Abrir uma paleta .hex, .gpl, .pal, .txt ou .json', async () => {
+              const r = await nativo.abrirTexto('Importar paleta', ['hex', 'gpl', 'pal', 'txt', 'json']);
+              if (!r) return;
+              const c = lerPaleta(r.texto);
+              if (c.length < 2) return aviso('Não achei cores nesse arquivo.');
+              usa(c);
+              if (c.length > max) aviso(`A paleta tem ${c.length} cores. Usei as primeiras ${max}.`);
+            }),
+            botao('Exportar', 'Salvar a paleta em um arquivo .hex', () =>
+              nativo.salvar({ nome: 'paleta', ext: 'hex', dados: g.map(c => c.slice(1)).join('\r\n') + '\r\n' }),
+            ),
+          )
+        : null,
       el(
         'div',
         { className: 'rampas' },
         ...(p.modelos || []).map(([n, c]) =>
-          el('button', {
-            title: n,
-            ariaLabel: n,
-            style: `background:linear-gradient(90deg,${c.join()})`,
-            onclick: () => {
-              g = [...c];
-              monta();
-              muda([...g], true);
-            },
-          }),
+          el('button', { title: n, ariaLabel: n, style: `background:${amostra(c)}`, onclick: () => usa(c) }),
         ),
       ),
     );

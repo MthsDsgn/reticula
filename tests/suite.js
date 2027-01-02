@@ -1,8 +1,11 @@
 // Testes automáticos. npm test roda o essencial em qualquer computador;
 // npm run test:completo também compara com tests/referencias e procura controles sem efeito.
-// Para conferir um efeito só: npm run test:completo -- --efeito=ascii
+// Para conferir só alguns: npm run test:completo -- --efeito=ascii,vidro
 import { Motor } from '../src/motor/motor.js';
-import { renderizar } from '../src/motor/pilha.js';
+import { renderizar, animado, animavel, vetorial } from '../src/motor/pilha.js';
+import { ALGORITMOS, emTons, emPaleta } from '../src/efeitos/reticulas.js';
+import { lerPaleta } from '../src/efeitos/paletas.js';
+import { sortear } from '../src/ui/sorteio.js';
 import { LISTA, EFEITOS } from '../src/efeitos/indice.js';
 import { padroes } from '../src/motor/contexto.js';
 import { gerar } from '../src/ui/exportar.js';
@@ -14,7 +17,7 @@ import { novoEstado, avancar, seguir } from '../src/efeitos/seguidor.js';
 const opcoes = new URLSearchParams(location.search),
   atualizar = opcoes.has('atualizar'),
   completo = atualizar || opcoes.has('completo'),
-  ALVOS = opcoes.has('efeito') ? LISTA.filter(e => e.id === opcoes.get('efeito')) : LISTA,
+  ALVOS = opcoes.has('efeito') ? LISTA.filter(e => opcoes.get('efeito').split(',').includes(e.id)) : LISTA,
   falhas = [];
 let n = 0;
 const ok = (c, t) => {
@@ -82,7 +85,7 @@ const media8 = (b, w) => {
       for (let j = 0; j < 8; j++)
         for (let i = 0; i < 8; i++) {
           const k = ((y * 8 + j) * w + x * 8 + i) * 4;
-          t += b[k] + b[k + 1] + b[k + 2];
+          t += ((b[k] + b[k + 1] + b[k + 2]) * b[k + 3]) / 255;
         }
       o.push(t / 192);
     }
@@ -106,7 +109,7 @@ for (const ef of ALVOS) {
       let mi = 255,
         ma = 0;
       for (let i = 0; i < a.length; i += 4) {
-        const q = a[i] + a[i + 1] + a[i + 2];
+        const q = ((a[i] + a[i + 1] + a[i + 2]) * a[i + 3]) / 255;
         mi = Math.min(mi, q / 3);
         ma = Math.max(ma, q / 3);
       }
@@ -175,6 +178,7 @@ if (completo) {
       ...(ef.modelos || []).map(q => q[1]),
       ...ef.params.filter(p => p.t === 'op').flatMap(p => p.op.map(q => ({ [p.k]: q[0] }))),
       ...ef.params.filter(p => p.t === 'chave').map(p => ({ [p.k]: !p.d })),
+      ...(ef.params.some(p => p.k === 'txt') ? [{ txt: 'Ab\nc', letra: false }] : []),
     ];
     let anim = false;
     for (const p of ef.params) {
@@ -186,6 +190,7 @@ if (completo) {
         !['faixa', 'op', 'chave', 'cor', 'grad', 'texto'].includes(p.t) ||
         p.soVideo ||
         p.k === 'certeza' ||
+        p.k === 'fonteNome' || // depende das fontes instaladas
         (ef.id === 'movimento' && p.k === 'original')
       )
         continue;
@@ -212,7 +217,7 @@ if (completo) {
                         ['#0000ff', '#ffffff'],
                       ]
                     : ['Ab#@ ', 'zZ.: '];
-        for (const t of anim ? [1.37, 0.7] : [0]) {
+        for (const t of anim || p.k === 'ritmo' ? [1.37, 0.7] : [0]) {
           const im = vals.map(x => tira(ef, { ...c, [p.k]: x }, t));
           for (let i = 1; i < im.length; i++) melhor = Math.max(melhor, dif(im[0], im[i]));
           if (melhor > 0.4) break;
@@ -424,9 +429,113 @@ if (completo) {
   ok(psnr(tira({ foto }), tira({ foto: 'inexistente' })) < 30, 'dupla: código desconhecido deveria cair na própria foto');
   console.log('Dupla exposição com segunda foto: ok');
 }
+// 2g. pontilhado: cada algoritmo mantém a luz média e escolhe só cores da paleta
+if (ALVOS.some(e => e.id === 'dither')) {
+  const w = 240,
+    h = 160,
+    pal = [
+      [0, 0, 0],
+      [1, 1, 1],
+      [1, 0, 0],
+    ],
+    livres = new Set(['Frequência pela luz', 'Amplitude pela luz', 'Eco', 'Hachura', 'Curvas de nível', 'Labirinto', 'Atkinson']);
+  for (const a in ALGORITMOS) {
+    const luz = v => emTons(new Float32Array(w * h).fill(v), w, h, a, 2).reduce((x, y) => x + y, 0) / 255 / w / h,
+      [x, y, z] = [0.25, 0.5, 0.75].map(luz);
+    ok(a === 'Curvas de nível' || (x <= y && y <= z), `${a}: mais luz deveria acender mais pontos (${[x, y, z].map(q => q.toFixed(2))})`);
+    if (!livres.has(a))
+      ok(Math.abs(x - 0.25) < 0.16 && Math.abs(z - 0.75) < 0.16, `${a}: a luz média mudou (${x.toFixed(2)}, ${z.toFixed(2)})`);
+    const s = emPaleta(
+      Float32Array.from({ length: w * h * 3 }, (_, i) => (i % 97) / 97),
+      w,
+      h,
+      a,
+      pal,
+    );
+    ok(s.every(c => c < 3) && new Set(s).size > 1, `${a}: cor fora da paleta`);
+  }
+  console.log(`Pontilhado: ${Object.keys(ALGORITMOS).length} algoritmos com a luz conferida`);
+  ok(lerPaleta('GIMP Palette\nName: a\n#\n255 0 0 x\n 0 128 255\n').join() === '#ff0000,#0080ff', 'paleta .gpl');
+  ok(lerPaleta('JASC-PAL\n0100\n2\n1 2 3\n255 255 255').join() === '#010203,#ffffff', 'paleta .pal');
+  ok(
+    lerPaleta('; nota\nFF00aa12\n#00ff00\n1a2b3c').join() === '#00aa12,#00ff00,#1a2b3c',
+    `paleta .hex e .txt (${lerPaleta('FF00aa12\n#00ff00\n1a2b3c')})`,
+  );
+}
+// 2h. controles animados: saem do valor certo, voltam ao começo e chegam ao desenho
+{
+  const a = { de: 10, para: 50, curva: 'Linear', modo: 'Vai e volta', voltas: 1 };
+  ok(animado(a, 0, 4) === 10 && Math.abs(animado(a, 2, 4) - 50) < 1e-6 && Math.abs(animado(a, 4, 4) - 10) < 1e-6, 'animação: vai e volta');
+  ok(Math.abs(animado({ ...a, modo: 'Só vai' }, 1, 4) - 20) < 1e-6, 'animação: só vai');
+  ok(Math.abs(animado({ ...a, modo: 'Repete', voltas: 4 }, 1.5, 4) - 30) < 1e-6, 'animação: repete');
+  const c = [{ efeito: 'meiotom', v: {}, anim: { escala: { ...a, de: 0.2, para: 1 } } }],
+    q = t => {
+      const r = renderizar(m, F, c, { saida: [300, 300], t, dur: 4 }),
+        z = m.ler(r);
+      m.soltar(r);
+      return z;
+    };
+  ok(animavel(c) && !animavel([{ efeito: 'meiotom', v: {} }]), 'animação: a barra de tempo depende do controle animado');
+  ok(psnr(q(0), q(2)) < 25 && psnr(q(0), q(4)) > 60, 'animação: o desenho acompanha o controle');
+  // sorteio: nunca sai do limite e respeita o que está travado
+  for (const ef of LISTA)
+    for (let k = 0; k < 6; k++) {
+      const v = sortear(ef, {}, { [ef.params.find(p => p.k).k]: true });
+      for (const p of ef.params) {
+        if (p.t === 'faixa') ok(v[p.k] >= p.min && v[p.k] <= p.max, `sorteio: ${ef.id}.${p.k} = ${v[p.k]}`);
+        if (p.t === 'op')
+          ok(
+            p.op.some(z => z[0] === v[p.k]),
+            `sorteio: ${ef.id}.${p.k}`,
+          );
+      }
+      if (k < 2) {
+        const r = renderizar(m, F, [{ efeito: ef.id, v }], { saida: [120, 120] });
+        m.soltar(r);
+      }
+    }
+  console.log('Controles animados e sorteio: ok');
+}
+// 2i. vetor: o SVG precisa bater com a imagem da tela
+for (const [id, v] of [
+  ['dither', { tam: 5 }],
+  ['dither', { tam: 8, forma: 'Círculo', vao: 20, cores: 'Cores reais' }],
+  ['dither', { tam: 6, cores: 'Paleta', forma: 'Cruz' }],
+  ['dither', { tam: 6, tons: 4, leitura: 'Luminosidade' }],
+  ...['Círculo', 'Quadrado', 'Cruz', 'Triângulo', 'Linha', 'Anel', 'Traço', 'Cápsula', 'Losango'].map(forma => [
+    'meiotom',
+    { forma, amostra: 30, angulo: 30, rotacao: 10 },
+  ]),
+  ['meiotom', { modoCor: 'Aleatória', amostra: 26 }],
+  ['meiotom', { modoCor: 'Original', amostra: 26 }],
+  ['meiotom', { modoCor: 'Mapa de tons', amostra: 26, textura: 'Stucki' }],
+]) {
+  const c = [{ efeito: id, v }];
+  ok(vetorial(c), `vetor: ${id} deveria aceitar SVG`);
+  const s = await gerar(m, { fonte: F, w: 600, h: 600, nome: 'v' }, c, { formato: 'SVG', tam: 'Original' }),
+    i = await imagem(null, new Blob([s.dados], { type: 'image/svg+xml' })),
+    r = renderizar(m, F, c, { saida: [600, 600] }),
+    z = psnr(media8(pixels(i, 600, 600), 600), media8(m.ler(r), 600));
+  m.soltar(r);
+  ok(z > 20, `vetor: ${id} ${JSON.stringify(v)} difere da tela (${z.toFixed(1)} dB)`);
+}
+ok(!vetorial([{ efeito: 'crt', v: {} }]) && !vetorial([{ efeito: 'dither', v: {}, opacidade: 50 }]), 'vetor: só quando dá para vetorizar');
+console.log('SVG: igual à tela');
 // 2f. animações dos efeitos fotográficos: mexem e repetem sem emenda
-for (const id of ['solarizacao', 'tricromia', 'sopa', 'dupla', 'ruttetra', 'scanner', 'aura', 'ecos']) {
-  const v = { grao: 0, ...(id === 'solarizacao' ? { vel: 0.3 } : {}) },
+for (const id of [
+  'solarizacao',
+  'tricromia',
+  'sopa',
+  'dupla',
+  'ruttetra',
+  'scanner',
+  'aura',
+  'ecos',
+  'textoblocos',
+  'textopontos',
+  'colunas',
+]) {
+  const v = { grao: 0, letra: false, soltos: 0, ...(id === 'solarizacao' ? { vel: 0.3 } : {}) },
     q = t => {
       const r = renderizar(m, F, [{ efeito: id, v }], { saida: [384, 384], t, dur: 4, fechar: true }),
         z = m.ler(r);
@@ -458,6 +567,7 @@ for (const [id, v] of [
   ['caleidoscopio', {}],
   ['relevo', {}],
   ['topografia', {}],
+  ...['texto', 'textoblocos', 'textopontos', 'cmyk', 'colunas', 'brilho', 'aberracao', 'ajustes'].map(i => [i, {}]),
   ...['solarizacao', 'cianotipo', 'tricromia', 'filme', 'sopa', 'halacao', 'dupla', 'ruttetra', 'scanner', 'aura', 'fotocopia', 'ecos'].map(
     i => [i, {}],
   ),

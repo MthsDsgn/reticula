@@ -33,8 +33,21 @@ import scanner from './scanner.js';
 import aura from './aura.js';
 import fotocopia from './fotocopia.js';
 import ecos from './ecos.js';
+import texto from './texto.js';
+import textoblocos from './textoblocos.js';
+import textopontos from './textopontos.js';
+import colunas from './colunas.js';
+import cmyk from './cmyk.js';
+import brilho from './brilho.js';
+import aberracao from './aberracao.js';
+import jpeg from './jpeg.js';
+import ajustes from './ajustes.js';
 export const LISTA = [
+  texto,
+  textoblocos,
+  textopontos,
   meiotom,
+  cmyk,
   dither,
   ascii,
   planilha,
@@ -48,6 +61,7 @@ export const LISTA = [
   dupla,
   glitch,
   crt,
+  jpeg,
   pixelsort,
   ruttetra,
   vidro,
@@ -57,7 +71,10 @@ export const LISTA = [
   scanner,
   ecos,
   desfoque,
+  ajustes,
   recolorir,
+  brilho,
+  aberracao,
   aura,
   topografia,
   pincelada,
@@ -65,6 +82,7 @@ export const LISTA = [
   blocos,
   mosaico,
   grade,
+  colunas,
   rastreio,
   movimento,
   jornal,

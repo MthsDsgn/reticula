@@ -46,31 +46,72 @@ const COMPOR = `
   }
 `;
 
+export const CURVAS = {
+  Linear: x => x,
+  Suave: x => x * x * (3 - 2 * x),
+  Acelera: x => x * x * x,
+  Freia: x => 1 - (1 - x) ** 3,
+  Degraus: x => Math.min(1, Math.floor(x * 6) / 5),
+  Quica: x => {
+    const n = 7.5625,
+      d = 2.75;
+    if (x < 1 / d) return n * x * x;
+    if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75;
+    if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375;
+    return n * (x -= 2.625 / d) * x + 0.984375;
+  },
+};
+export const CAMINHOS = ['Vai e volta', 'Só vai', 'Repete'];
+/** Valor de um controle animado: a = { de, para, curva, modo, voltas }. */
+export function animado(a, t, dur) {
+  const x = dur ? Math.min(1, Math.max(0, t / dur)) : 0,
+    n = Math.max(1, a.voltas || 1),
+    f = a.modo === 'Só vai' ? x : x * n - Math.min(n - 1, Math.floor(x * n)),
+    k = a.modo === 'Vai e volta' ? 1 - Math.abs(f * 2 - 1) : f;
+  return a.de + (a.para - a.de) * (CURVAS[a.curva] || CURVAS.Suave)(k);
+}
 /** Valores de uma camada no instante t (segundos). */
-function valoresEm(ef, v, t, o) {
+function valoresEm(ef, v, t, o, anim) {
   const p = { ...padroes(ef), ...v };
+  for (const [k, a] of Object.entries(anim || {})) {
+    const q = ef.params.find(x => x.k === k && x.t === 'faixa');
+    if (!q) continue;
+    let x = Math.min(q.max, Math.max(q.min, animado(a, t, o.dur)));
+    // contagens (colunas, cópias, semente) andam de um em um; porcentagens e ângulos deslizam
+    if (q.passo >= 1 && !['%', '°'].includes(q.un)) x = Math.round(x / q.passo) * q.passo;
+    p[k] = x;
+  }
   return t > 0 && ef.anima ? { ...p, ...ef.anima(p, t, o) } : p;
 }
 export const animavel = camadas =>
   camadas.some(c => {
     const e = EFEITOS[c.efeito];
-    return !c.oculta && e?.anima && (!e.mexe || e.mexe({ ...padroes(e), ...c.v }));
+    if (c.oculta || !e) return false;
+    return Object.keys(c.anim || {}).length > 0 || (e.anima && (!e.mexe || e.mexe({ ...padroes(e), ...c.v })));
   });
+/** A camada de cima consegue sair em SVG? */
+export const vetorial = camadas => {
+  const c = camadas.filter(c => !c.oculta).at(-1),
+    e = c && EFEITOS[c.efeito];
+  if (!e?.vetorial || (c.opacidade ?? 100) < 100 || (c.mistura || 'Normal') !== 'Normal') return false;
+  return typeof e.vetorial === 'function' ? e.vetorial({ ...padroes(e), ...c.v }) : true;
+};
 /** Aplica a pilha de camadas sobre 'fonte'. Devolve uma textura do motor. */
-export function renderizar(m, fonte, camadas, { u, saida, t = 0, dur = 5, fechar = false } = {}) {
+export function renderizar(m, fonte, camadas, { u, saida, t = 0, dur = 5, fechar = false, vetor } = {}) {
   let w = fonte.w,
     h = fonte.h;
   if (saida) [w, h] = saida;
   let atual =
     w !== fonte.w || h !== fonte.h ? m.redimensionar(fonte, w, h) : m.passe(`void main(){ o=texture(T,uv); }`, { T: fonte }, m.alvo(w, h));
   const un = u ?? Math.max(w, h) / 1000;
+  const topo = camadas.filter(c => !c.oculta).at(-1);
   for (const c of camadas) {
     if (c.oculta) continue;
     const ef = EFEITOS[c.efeito];
     if (!ef) continue;
-    const ctx = new Contexto(m, atual, ef, valoresEm(ef, c.v, t, { dur, fechar }), un);
+    const ctx = new Contexto(m, atual, ef, valoresEm(ef, c.v, t, { dur, fechar }, c.anim), un);
     let r;
-    Object.assign(ctx, { t, dur, fechar, video: !!fonte.video, fonte, camada: c });
+    Object.assign(ctx, { t, dur, fechar, video: !!fonte.video, fonte, camada: c, vetor: c === topo ? vetor : null });
     try {
       r = ef.render ? ef.render(ctx) : ctx.passe(ef.glsl, ef.mips ? { T: ctx.mips() } : {});
     } catch (e) {

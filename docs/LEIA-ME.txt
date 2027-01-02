@@ -1,4 +1,4 @@
-RETÍCULA 1.6 - editor de efeitos de imagem
+RETÍCULA 1.7 - editor de efeitos de imagem
 
 COMO ABRIR
 1. Extraia a pasta inteira (não abra o programa de dentro do arquivo compactado).
@@ -14,10 +14,22 @@ Ctrl+Z desfazer   Ctrl+Y refazer         D comparar                O (segurar) v
 0 ajustar à tela  Roda do mouse: zoom    Arrastar: mover a imagem
 P tocar ou pausar a animação
 Dois cliques em uma barra: volta ao valor padrão
-As abas do topo filtram os efeitos por tipo. O + do cartão soma o efeito por cima do atual.
-Os modelos prontos ficam no painel de baixo; o marcador ao lado guarda os seus.
+As categorias à esquerda filtram os efeitos por tipo. O + do cartão soma o efeito por cima do atual.
+Os modelos prontos ficam no painel de baixo; o marcador ao lado guarda, exporta e importa os seus.
 
-RASTREIOS (NOVO NA 1.6)
+NOVO NA 1.7
+Texto: aba com três efeitos. Na tela inicial, "Ou comece numa página em branco" abre uma folha só para texto.
+  Texto em blocos: os modelos prontos Olho de mosca, Fatias e Barril são os pontos de partida.
+  Fonte: escolha "Do computador" e digite o nome de qualquer fonte instalada no Windows.
+  Aplicar em Imagem: usa o mesmo efeito na foto, sem texto.
+Animar um ajuste: passe o mouse no nome dele e clique no relógio. Escolha De, Para, Caminho e Ritmo.
+Sortear: o botão fica ao lado do nome do efeito. O cadeado segura o ajuste que você quer manter.
+Pontilhado retrô: 72 algoritmos na lista; as setas ao lado passam para o próximo. Em Cores, escolha Paleta para usar
+  as prontas, tirar as cores da imagem ou importar um arquivo .hex, .gpl ou .pal.
+Exportar: SVG aparece quando o efeito de cima é Meio-tom ou Pontilhado retrô. Sequência PNG grava um arquivo por quadro.
+  "Aplicar em várias imagens" usa os mesmos efeitos em todas as fotos que você escolher.
+
+RASTREIOS
 Rastreio de movimento e Rastreio de regiões reconhecem pessoas, veículos, animais e coisas, sem internet.
 Ao aplicar num vídeo, o programa analisa tudo ao fundo; o andamento aparece em cima da imagem.
 Automático: objetos e tudo o que se move. Objetos: só o que foi reconhecido. Movimento: só o que se move.
